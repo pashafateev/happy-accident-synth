@@ -41,6 +41,7 @@ export interface DistortionParams {
 
 export interface BitcrusherParams {
   bitDepth: number;
+  crush: number;
   mix: number;
 }
 
@@ -72,7 +73,7 @@ export const defaultPatch: Patch = {
   ampEnv: { attack: 0.01, decay: 0.2, sustain: 0.8, release: 0.5 },
   delay: { time: 0.3, feedback: 0.4, mix: 0.2 },
   distortion: { amount: 0, character: 0, mix: 0 },
-  bitcrusher: { bitDepth: 16, mix: 0 },
+  bitcrusher: { bitDepth: 16, crush: 1, mix: 0 },
   master: { volume: 0.8 }
 };
 
@@ -85,7 +86,7 @@ const paramRanges: Record<string, Record<string, [number, number]>> = {
   ampEnv: { attack: [0, 2], decay: [0, 2], sustain: [0, 1], release: [0.01, 5] },
   delay: { time: [0, 1.5], feedback: [0, 0.9], mix: [0, 1] },
   distortion: { amount: [0, 100], character: [0, 1], mix: [0, 1] },
-  bitcrusher: { bitDepth: [1, 16], mix: [0, 1] },
+  bitcrusher: { bitDepth: [1, 16], crush: [1, 40], mix: [0, 1] },
   master: { volume: [0, 1] },
 };
 
@@ -181,6 +182,7 @@ export const generateRandomPatch = (mode: DiceMode = 'chaotic', currentPatch?: P
     },
     bitcrusher: {
       bitDepth: Math.random() > 0.7 ? Math.floor(Math.random() * 12) + 1 : 16,
+      crush: Math.random() > 0.7 ? Math.floor(Math.random() * 30) + 1 : 1,
       mix: Math.random() > 0.7 ? Math.random() * 0.8 : 0,
     },
     master: { volume: 0.8 }

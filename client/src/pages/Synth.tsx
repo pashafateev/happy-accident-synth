@@ -436,7 +436,7 @@ export default function Synth() {
                 step={0.01}
                 value={patch.distortion.character}
                 onChange={(e) => setParam('distortion', 'character', parseFloat(e.target.value))}
-                className="w-full h-2 appearance-none bg-[#1e2128] rounded-full cursor-pointer accent-[#ff6b35] [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-[#ff6b35] [&::-webkit-slider-thumb]:shadow-[0_0_8px_rgba(255,107,53,0.6)] [&::-moz-range-thumb]:w-4 [&::-moz-range-thumb]:h-4 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:bg-[#ff6b35] [&::-moz-range-thumb]:border-0 [&::-moz-range-thumb]:shadow-[0_0_8px_rgba(255,107,53,0.6)]"
+                className="w-full h-3 appearance-none bg-[#1e2128] rounded-full cursor-pointer touch-none [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-7 [&::-webkit-slider-thumb]:h-7 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-[#ff6b35] [&::-webkit-slider-thumb]:shadow-[0_0_10px_rgba(255,107,53,0.6)] [&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:border-[#ff8c5a] [&::-moz-range-thumb]:w-7 [&::-moz-range-thumb]:h-7 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:bg-[#ff6b35] [&::-moz-range-thumb]:border-2 [&::-moz-range-thumb]:border-[#ff8c5a] [&::-moz-range-thumb]:shadow-[0_0_10px_rgba(255,107,53,0.6)]"
                 data-testid="slider-distortion-character"
               />
               <div className="flex justify-between text-[7px] font-mono text-muted-foreground/40">
@@ -456,6 +456,7 @@ export default function Synth() {
             </div>
             <div className="flex justify-around">
               <Knob label="Bits" value={patch.bitcrusher.bitDepth} min={1} max={16} onChange={(v) => setParam('bitcrusher', 'bitDepth', Math.round(v))} format={(v) => Math.round(v).toString()} />
+              <Knob label="Crush" value={patch.bitcrusher.crush} min={1} max={40} onChange={(v) => setParam('bitcrusher', 'crush', Math.round(v))} format={(v) => `${Math.round(v)}x`} />
               <Knob label="Mix" value={patch.bitcrusher.mix} min={0} max={1} onChange={(v) => setParam('bitcrusher', 'mix', v)} format={(v) => v.toFixed(2)} />
             </div>
           </div>

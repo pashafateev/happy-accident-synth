@@ -79,6 +79,8 @@ export class AudioEngine {
   bitcrusherNode: ScriptProcessorNode | null = null;
   bitcrusherDry: GainNode | null = null;
   bitcrusherWet: GainNode | null = null;
+  _bitDepthValue: number = 16;
+  _sampleRateReduction: number = 1;
   
   delay: DelayNode | null = null;
   delayFeedback: GainNode | null = null;
@@ -117,21 +119,32 @@ export class AudioEngine {
     this.distortionWet = this.ctx.createGain();
     
     // Bitcrusher (ScriptProcessor)
-    this.bitcrusherNode = this.ctx.createScriptProcessor(4096, 1, 1);
-    let bitDepth = 16;
+    this.bitcrusherNode = this.ctx.createScriptProcessor(2048, 2, 2);
+    this._bitDepthValue = 16;
+    this._sampleRateReduction = 1;
+    const self = this;
+    let lastL = 0;
+    let lastR = 0;
+    let counter = 0;
     this.bitcrusherNode.onaudioprocess = (e) => {
-      const input = e.inputBuffer.getChannelData(0);
-      const output = e.outputBuffer.getChannelData(0);
-      const step = Math.pow(0.5, bitDepth);
-      for (let i = 0; i < input.length; i++) {
-        output[i] = step * Math.floor(input[i] / step + 0.5);
+      const inL = e.inputBuffer.getChannelData(0);
+      const outL = e.outputBuffer.getChannelData(0);
+      const inR = e.inputBuffer.numberOfChannels > 1 ? e.inputBuffer.getChannelData(1) : inL;
+      const outR = e.outputBuffer.numberOfChannels > 1 ? e.outputBuffer.getChannelData(1) : outL;
+      const bits = self._bitDepthValue;
+      const srReduce = Math.max(1, Math.floor(self._sampleRateReduction));
+      const levels = Math.pow(2, bits);
+      for (let i = 0; i < inL.length; i++) {
+        counter++;
+        if (counter >= srReduce) {
+          counter = 0;
+          lastL = Math.round(inL[i] * levels) / levels;
+          lastR = Math.round(inR[i] * levels) / levels;
+        }
+        outL[i] = lastL;
+        if (outR !== outL) outR[i] = lastR;
       }
     };
-    Object.defineProperty(this, '_bitDepth', {
-      get: () => bitDepth,
-      set: (v: number) => { bitDepth = v; },
-      configurable: true,
-    });
     this.bitcrusherDry = this.ctx.createGain();
     this.bitcrusherWet = this.ctx.createGain();
     
@@ -248,7 +261,8 @@ export class AudioEngine {
     
     // Bitcrusher
     if (this.bitcrusherDry && this.bitcrusherWet) {
-      (this as any)._bitDepth = patch.bitcrusher.bitDepth;
+      this._bitDepthValue = patch.bitcrusher.bitDepth;
+      this._sampleRateReduction = patch.bitcrusher.crush ?? 1;
       this.bitcrusherWet.gain.value = patch.bitcrusher.mix;
       this.bitcrusherDry.gain.value = 1.0 - patch.bitcrusher.mix;
     }
