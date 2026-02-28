@@ -1,0 +1,212 @@
+Let me think through the architecture and put together a solid spec for you.​​​​​​​​​​​​​​​​
+
+Here’s the full technical spec for your random sound generator web app:
+
+SemiMod — Semi-Modular Random Sound Generator
+Overview
+A web-based synthesizer that generates unexpected, creative sounds with a single button press. Inspired by semi-modular synthesis (like the Moog Grandmother): everything is pre-wired and playable immediately, but users can dive deeper to tweak individual parameters or reroute the signal chain. Designed for resampling—not a production DAW.
+
+Core Philosophy
+	∙	One button = instant sound. Hit “Random” and something interesting happens every time.
+	∙	Semi-modular: Default signal routing works out of the box. Users can repatch but don’t have to.
+	∙	Resampling-first: Include a simple recorder to capture output as WAV for importing into Ableton, MPC, etc.
+	∙	Phase 1 = synthesis only. AI-assisted generation is a future enhancement.
+
+Tech Stack
+
+
+
+|Layer           |Choice                            |Rationale                                            |
+|----------------|----------------------------------|-----------------------------------------------------|
+|Audio Engine    |**Web Audio API** (native)        |No dependencies, low latency, full synth capabilities|
+|UI Framework    |**React** (single-page app)       |Component-based maps well to modular architecture    |
+|Styling         |**Tailwind CSS**                  |Fast iteration, clean look                           |
+|State Management|**Zustand** or React Context      |Lightweight, stores current patch state              |
+|Recording       |**MediaRecorder API** → WAV export|Native browser recording, no server needed           |
+|Build Tool      |**Vite**                          |Fast dev server, works great on Replit               |
+
+Architecture
+Signal Chain (Default Routing)
+
+[OSC 1] ──┐
+           ├──► [MIXER] ──► [FILTER] ──► [AMP ENV] ──► [EFFECTS] ──► [OUTPUT]
+[OSC 2] ──┘                                                             │
+                                                                   [RECORDER]
+
+
+Modules (Phase 1)
+1. Oscillator 1 & 2
+	∙	Waveform: sine, triangle, sawtooth, square, noise (white/pink)
+	∙	Frequency: 20 Hz – 20,000 Hz (logarithmic)
+	∙	Detune: -100 to +100 cents
+	∙	Octave: -2 to +2
+	∙	PWM (pulse width, square wave only): 0–100%
+2. Mixer
+	∙	OSC 1 Level: 0–100%
+	∙	OSC 2 Level: 0–100%
+	∙	Ring Mod: Off / On (multiply OSC1 × OSC2)
+3. Filter
+	∙	Type: Low-pass, High-pass, Band-pass, Notch
+	∙	Cutoff Frequency: 20 Hz – 20,000 Hz (logarithmic)
+	∙	Resonance (Q): 0–30
+	∙	Envelope Amount: -100% to +100% (bipolar)
+	∙	Filter Envelope: Attack, Decay, Sustain, Release (ADSR)
+4. Amp Envelope (ADSR)
+	∙	Attack: 0 ms – 5,000 ms
+	∙	Decay: 0 ms – 5,000 ms
+	∙	Sustain: 0–100%
+	∙	Release: 0 ms – 10,000 ms
+5. Effects Chain
+Start with two effects, expandable later:
+Delay:
+	∙	Time: 1 ms – 2,000 ms
+	∙	Feedback: 0–95%
+	∙	Mix: 0–100%
+Reverb:
+	∙	Decay: 0.1s – 10s
+	∙	Mix: 0–100%
+	∙	Use ConvolverNode with generated impulse responses OR algorithmic reverb via feedback delay network
+6. Master Output
+	∙	Volume: 0–100%
+	∙	Record button: Captures output to WAV
+
+Randomization Engine
+This is the heart of the app.
+Global Random Button
+Calls randomizePatch() which generates a complete new patch:
+
+interface Patch {
+  osc1: OscParams;
+  osc2: OscParams;
+  mixer: MixerParams;
+  filter: FilterParams;
+  filterEnv: ADSRParams;
+  ampEnv: ADSRParams;
+  delay: DelayParams;
+  reverb: ReverbParams;
+  master: MasterParams;
+}
+
+
+Randomization Strategy (Important)
+Pure uniform random across parameter ranges sounds mostly bad. Use weighted/constrained randomization:
+	1.	Musical frequency biases: Weight oscillator frequencies toward musical note values (MIDI note → frequency), not pure random Hz.
+	2.	Envelope shaping: Bias toward percussive envelopes (short attack) ~60% of the time, pad-like (long attack) ~25%, and truly random ~15%.
+	3.	Filter coupling: If filter cutoff is low, bias resonance higher (and vice versa) to keep things audible and interesting.
+	4.	Effect probability: Only apply delay ~50% of the time, reverb ~70%. Prevents everything sounding washed out.
+	5.	Harmonic relationships: OSC2 frequency can be biased toward harmonic intervals of OSC1 (octave, fifth, fourth) ~60% of the time.
+Per-Module Random
+Each module has its own random button, randomizing only that module’s parameters while leaving everything else intact.
+Dice Modes (Phase 2 enhancement)
+	∙	Conservative: Small random deviations from current values (±10-20%)
+	∙	Moderate: Medium deviations (±50%)
+	∙	Chaotic: Full range randomization (current behavior)
+
+Keyboard / Trigger
+	∙	On-screen keyboard: 1 octave, clickable/touchable
+	∙	Computer keyboard mapping: A-L = C4-C5 (standard QWERTY layout)
+	∙	Drone/Hold button: Sustains a note indefinitely (useful for tweaking)
+	∙	MIDI input (Phase 2): navigator.requestMIDIAccess()
+
+Recording / Export
+	∙	Use MediaStreamDestination node → MediaRecorder
+	∙	Record as WebM, convert to WAV client-side (or use audiobuffer-to-wav npm package)
+	∙	Download button provides .wav file
+	∙	Max recording length: 30 seconds (keeps files reasonable for resampling)
+
+UI Design Spec
+Layout (Desktop)
+
+┌─────────────────────────────────────────────────────────┐
+│  [LOGO]  SemiMod              [Record ●]  [Download ↓]  │
+├──────────┬──────────┬──────────┬──────────┬─────────────┤
+│  OSC 1   │  OSC 2   │  FILTER  │ AMP ENV  │  EFFECTS    │
+│  ┌────┐  │  ┌────┐  │  ┌────┐  │  ┌────┐  │  ┌────┐    │
+│  │knob│  │  │knob│  │  │knob│  │  │knob│  │  │knob│    │
+│  └────┘  │  └────┘  │  └────┘  │  └────┘  │  └────┘    │
+│  [🎲]    │  [🎲]    │  [🎲]    │  [🎲]    │  [🎲]      │
+├──────────┴──────────┴──────────┴──────────┴─────────────┤
+│          ┌──────────────────────────┐                    │
+│          │    🎲 RANDOMIZE ALL      │                    │
+│          └──────────────────────────┘                    │
+├─────────────────────────────────────────────────────────┤
+│  [ C ][ D ][ E ][ F ][ G ][ A ][ B ][ C ] [HOLD]       │
+└─────────────────────────────────────────────────────────┘
+
+
+Visual Style
+	∙	Dark theme (easy on eyes, synth aesthetic)
+	∙	Accent color: Neon cyan or warm amber (Moog-inspired)
+	∙	Knobs rendered as SVG circular controls (drag to rotate)
+	∙	Module sections have subtle borders, like hardware panel divisions
+	∙	Minimal text, icon-heavy
+	∙	Responsive but desktop-first (mobile is secondary for phase 1)
+Knob Component
+Build a reusable <Knob> React component:
+	∙	Circular SVG with arc indicator
+	∙	Drag up/down to change value
+	∙	Double-click to reset to default
+	∙	Right-click to type exact value
+	∙	Label + current value displayed below
+
+State Management
+
+// Zustand store
+const useSynthStore = create((set) => ({
+  patch: defaultPatch,
+  setPatch: (patch) => set({ patch }),
+  randomizeAll: () => set({ patch: generateRandomPatch() }),
+  randomizeModule: (module) => set((state) => ({
+    patch: { ...state.patch, [module]: randomizeModule(module) }
+  })),
+  setParam: (module, param, value) => set((state) => ({
+    patch: {
+      ...state.patch,
+      [module]: { ...state.patch[module], [param]: value }
+    }
+  })),
+}));
+
+
+File Structure (for Replit)
+
+semimod/
+├── index.html
+├── package.json
+├── vite.config.ts
+├── tailwind.config.js
+├── src/
+│   ├── main.tsx
+│   ├── App.tsx
+│   ├── store/
+│   │   └── synthStore.ts
+│   ├── engine/
+│   │   ├── AudioEngine.ts        // Web Audio graph setup
+│   │   ├── Oscillator.ts
+│   │   ├── Filter.ts
+│   │   ├── Envelope.ts
+│   │   ├── Effects.ts
+│   │   ├── Recorder.ts
+│   │   └── Randomizer.ts         // Weighted randomization logic
+│   ├── components/
+│   │   ├── Knob.tsx
+│   │   ├── Module.tsx             // Generic module container
+│   │   ├── OscModule.tsx
+│   │   ├── FilterModule.tsx
+│   │   ├── EnvelopeModule.tsx
+│   │   ├── EffectsModule.tsx
+│   │   ├── Keyboard.tsx
+│   │   ├── RandomButton.tsx
+│   │   └── RecordControls.tsx
+│   └── utils/
+│       ├── midiToFreq.ts
+│       └── wavExport.ts
+
+
+Phase Roadmap
+Phase 1 (MVP): Everything above. Random button, 5 modules, knob UI, recording, WAV export.
+Phase 2: MIDI input, dice modes (conservative/moderate/chaotic), patch save/load (localStorage), additional effects (distortion, chorus, bitcrusher).
+Phase 3 (AI): AI-suggested patches (“dark and gritty”, “ethereal pad”, “glitchy percussion”). Could use a lightweight model to map text descriptions to parameter ranges, or fine-tune on curated patch presets.
+Phase 4 (iOS): Port to Swift/SwiftUI using AVAudioEngine (which maps closely to Web Audio API concepts). The parameter model and randomization logic port directly.
+
+This should give you everything you need to start building in Replit. The weighted randomization strategy is the key differentiator—that’s what’ll make the random button actually produce interesting sounds instead of noise. Want me to build out a working prototype as a React artifact?​​​​​​​​​​​​​​​​
