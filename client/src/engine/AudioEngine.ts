@@ -463,11 +463,22 @@ export class AudioEngine {
   }
 
   private readonly CLICK_GUARD = 0.003;
+  private readonly RETRIGGER_FADE = 0.006;
+
+  private safeRampDown(param: AudioParam, now: number, duration: number) {
+    param.cancelScheduledValues(now);
+    try {
+      (param as any).cancelAndHoldAtTime(now);
+    } catch {
+      param.setValueAtTime(param.value || 0.001, now);
+    }
+    param.linearRampToValueAtTime(0, now + duration);
+  }
 
   private killOldVoice() {
     if (!this.ctx) return;
     const now = this.ctx.currentTime;
-    const fade = this.CLICK_GUARD;
+    const fade = this.RETRIGGER_FADE;
 
     const oldAmpEnv = this.ampEnv;
     const oldFilter = this.filter;
@@ -479,12 +490,10 @@ export class AudioEngine {
     const oldNoiseGain = this.noiseGain;
 
     if (oldAmpEnv) {
-      oldAmpEnv.gain.cancelScheduledValues(now);
-      oldAmpEnv.gain.setValueAtTime(oldAmpEnv.gain.value, now);
-      oldAmpEnv.gain.linearRampToValueAtTime(0, now + fade);
+      this.safeRampDown(oldAmpEnv.gain, now, fade);
     }
 
-    const stopTime = now + fade + 0.01;
+    const stopTime = now + fade + 0.02;
     if (oldOsc1) try { oldOsc1.stop(stopTime); } catch {}
     if (oldOsc2) try { oldOsc2.stop(stopTime); } catch {}
     if (oldNoise) try { oldNoise.stop(stopTime); } catch {}
@@ -495,7 +504,7 @@ export class AudioEngine {
       if (oldOsc1Gain) try { oldOsc1Gain.disconnect(); } catch {}
       if (oldOsc2Gain) try { oldOsc2Gain.disconnect(); } catch {}
       if (oldNoiseGain) try { oldNoiseGain.disconnect(); } catch {}
-    }, (fade + 0.05) * 1000);
+    }, (fade + 0.08) * 1000);
 
     this.ampEnv = null;
     this.filter = null;
@@ -514,12 +523,16 @@ export class AudioEngine {
     const p = this.currentPatch;
     const now = this.ctx.currentTime;
 
-    if (this.isPlaying) {
+    const wasPlaying = this.isPlaying;
+    if (wasPlaying) {
       this.killOldVoice();
     }
 
+    const startOffset = wasPlaying ? this.RETRIGGER_FADE * 0.5 : 0;
+    const startTime = now + startOffset;
+
     this.isPlaying = true;
-    this.noteOnTime = now;
+    this.noteOnTime = startTime;
     
     this.playingBaseFreq = baseFreq || p.osc1.frequency;
     const f1 = this.playingBaseFreq * Math.pow(2, p.osc1.octave);
@@ -549,12 +562,12 @@ export class AudioEngine {
     this.osc2Gain = this.ctx.createGain();
     this.noiseGain = this.ctx.createGain();
     
-    this.osc1Gain.gain.setValueAtTime(0, now);
-    this.osc2Gain.gain.setValueAtTime(0, now);
-    this.noiseGain.gain.setValueAtTime(0, now);
-    this.osc1Gain.gain.linearRampToValueAtTime(p.mixer.osc1Level, now + this.CLICK_GUARD);
-    this.osc2Gain.gain.linearRampToValueAtTime(p.mixer.osc2Level, now + this.CLICK_GUARD);
-    this.noiseGain.gain.linearRampToValueAtTime(p.mixer.noiseLevel, now + this.CLICK_GUARD);
+    this.osc1Gain.gain.setValueAtTime(0, startTime);
+    this.osc2Gain.gain.setValueAtTime(0, startTime);
+    this.noiseGain.gain.setValueAtTime(0, startTime);
+    this.osc1Gain.gain.linearRampToValueAtTime(p.mixer.osc1Level, startTime + this.CLICK_GUARD);
+    this.osc2Gain.gain.linearRampToValueAtTime(p.mixer.osc2Level, startTime + this.CLICK_GUARD);
+    this.noiseGain.gain.linearRampToValueAtTime(p.mixer.noiseLevel, startTime + this.CLICK_GUARD);
     
     this.osc1.connect(this.osc1Gain);
     this.osc2.connect(this.osc2Gain);
@@ -563,7 +576,7 @@ export class AudioEngine {
     this.filter = this.ctx.createBiquadFilter();
     this.filter.type = this.filterType;
     this.ampEnv = this.ctx.createGain();
-    this.ampEnv.gain.setValueAtTime(0, now);
+    this.ampEnv.gain.setValueAtTime(0, startTime);
 
     this.osc1Gain.connect(this.filter);
     this.osc2Gain.connect(this.filter);
@@ -576,25 +589,25 @@ export class AudioEngine {
     const envMod = p.filter.envAmount * 10000;
     const filterAttack = Math.max(this.CLICK_GUARD, p.filterEnv.attack);
     
-    this.filter!.frequency.cancelScheduledValues(now);
-    this.filter!.frequency.setValueAtTime(baseCutoff, now);
+    this.filter!.frequency.cancelScheduledValues(startTime);
+    this.filter!.frequency.setValueAtTime(baseCutoff, startTime);
     this.filter!.frequency.linearRampToValueAtTime(
       Math.max(20, Math.min(20000, baseCutoff + envMod)), 
-      now + filterAttack
+      startTime + filterAttack
     );
     this.filter!.frequency.linearRampToValueAtTime(
       Math.max(20, Math.min(20000, baseCutoff + envMod * p.filterEnv.sustain)), 
-      now + filterAttack + p.filterEnv.decay
+      startTime + filterAttack + p.filterEnv.decay
     );
     
     const ampAttack = Math.max(this.CLICK_GUARD, p.ampEnv.attack);
-    this.ampEnv.gain.setValueAtTime(0, now);
-    this.ampEnv.gain.linearRampToValueAtTime(1, now + ampAttack);
-    this.ampEnv.gain.linearRampToValueAtTime(p.ampEnv.sustain, now + ampAttack + p.ampEnv.decay);
+    this.ampEnv.gain.setValueAtTime(0, startTime);
+    this.ampEnv.gain.linearRampToValueAtTime(1, startTime + ampAttack);
+    this.ampEnv.gain.linearRampToValueAtTime(p.ampEnv.sustain, startTime + ampAttack + p.ampEnv.decay);
     
-    this.osc1.start(now);
-    this.osc2.start(now);
-    this.noise.start(now);
+    this.osc1.start(startTime);
+    this.osc2.start(startTime);
+    this.noise.start(startTime);
   }
   
   noteOff() {
@@ -607,16 +620,22 @@ export class AudioEngine {
     this.isPlaying = false;
     
     if (this.filter) {
-      const currentCutoff = this.filter.frequency.value;
       this.filter.frequency.cancelScheduledValues(now);
-      this.filter.frequency.setValueAtTime(currentCutoff, now);
+      try {
+        (this.filter.frequency as any).cancelAndHoldAtTime(now);
+      } catch {
+        this.filter.frequency.setValueAtTime(this.filter.frequency.value || p.filter.cutoff, now);
+      }
       this.filter.frequency.linearRampToValueAtTime(p.filter.cutoff, now + filterRelease);
     }
     
     if (this.ampEnv) {
-      const currentGain = this.ampEnv.gain.value;
       this.ampEnv.gain.cancelScheduledValues(now);
-      this.ampEnv.gain.setValueAtTime(currentGain, now);
+      try {
+        (this.ampEnv.gain as any).cancelAndHoldAtTime(now);
+      } catch {
+        this.ampEnv.gain.setValueAtTime(this.ampEnv.gain.value || 0.001, now);
+      }
       this.ampEnv.gain.linearRampToValueAtTime(0, now + release);
     }
     

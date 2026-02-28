@@ -66,48 +66,85 @@ export const Knob: React.FC<KnobProps> = ({ label, value, min, max, onChange, fo
   const formattedVal = format ? format(value) : value.toFixed(2);
 
   const knobSize = size || 56;
-  const innerSize = Math.round(knobSize * 0.57);
-  const indicatorH = Math.max(8, Math.round(knobSize * 0.2));
-  const accentColor = color || 'var(--color-primary)';
+  const innerSize = Math.round(knobSize * 0.5);
+  const indicatorH = Math.max(8, Math.round(knobSize * 0.22));
+  const accentColor = color || '#e8a030';
+
+  const tickCount = 11;
+  const ticks = Array.from({ length: tickCount }, (_, i) => {
+    const tickAngle = (i / (tickCount - 1)) * 270 - 135;
+    const isActive = (i / (tickCount - 1)) <= percentage;
+    return { angle: tickAngle, active: isActive };
+  });
 
   return (
-    <div className="flex flex-col items-center gap-1.5 group select-none">
-      <div 
-        ref={knobRef}
-        className="rounded-full bg-[#1e2128] border-2 relative shadow-[inset_0_2px_10px_rgba(0,0,0,0.5)] flex items-center justify-center transition-colors touch-none"
-        style={{
-          width: knobSize,
-          height: knobSize,
-          cursor: 'ns-resize',
-          borderColor: isDragging ? `${accentColor}` : '#272a30',
-        }}
-        onPointerDown={handlePointerDown}
-        onPointerMove={handlePointerMove}
-        onPointerUp={handlePointerUp}
-        onPointerCancel={handlePointerUp}
-        onDoubleClick={handleDoubleClick}
-      >
-        <div 
-          className="w-full h-full absolute rounded-full pointer-events-none"
-          style={{ transform: `rotate(${angle}deg)` }}
-        >
+    <div className="flex flex-col items-center gap-1 group select-none">
+      <div className="relative" style={{ width: knobSize + 16, height: knobSize + 16 }}>
+        {ticks.map((tick, i) => (
           <div
-            className="mx-auto mt-1 rounded-full"
+            key={i}
+            className="absolute left-1/2 top-1/2 pointer-events-none"
             style={{
-              width: 4,
-              height: indicatorH,
-              backgroundColor: accentColor,
-              boxShadow: `0 0 ${isDragging ? 12 : 8}px ${accentColor}`,
+              width: 2,
+              height: 4,
+              marginLeft: -1,
+              marginTop: -(knobSize / 2 + 6),
+              transformOrigin: `1px ${knobSize / 2 + 6}px`,
+              transform: `rotate(${tick.angle}deg)`,
+              backgroundColor: tick.active ? accentColor : '#4a3f35',
+              borderRadius: 1,
+              opacity: tick.active ? 0.8 : 0.4,
+            }}
+          />
+        ))}
+        <div
+          ref={knobRef}
+          className="absolute left-1/2 top-1/2 rounded-full border-2 flex items-center justify-center transition-colors touch-none"
+          style={{
+            width: knobSize,
+            height: knobSize,
+            marginLeft: -knobSize / 2,
+            marginTop: -knobSize / 2,
+            cursor: 'ns-resize',
+            borderColor: isDragging ? accentColor : '#5a4e40',
+            background: `radial-gradient(ellipse at 40% 35%, #4a3f35 0%, #2a2520 60%, #201c18 100%)`,
+            boxShadow: isDragging
+              ? `0 2px 8px rgba(0,0,0,0.6), 0 0 12px ${accentColor}40`
+              : '0 2px 8px rgba(0,0,0,0.5), inset 0 1px 2px rgba(255,255,255,0.05)',
+          }}
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={handlePointerUp}
+          onPointerCancel={handlePointerUp}
+          onDoubleClick={handleDoubleClick}
+        >
+          <div 
+            className="w-full h-full absolute rounded-full pointer-events-none"
+            style={{ transform: `rotate(${angle}deg)` }}
+          >
+            <div
+              className="mx-auto mt-1 rounded-sm"
+              style={{
+                width: 3,
+                height: indicatorH,
+                backgroundColor: accentColor,
+                boxShadow: `0 0 ${isDragging ? 8 : 4}px ${accentColor}`,
+              }}
+            />
+          </div>
+          <div
+            className="rounded-full pointer-events-none"
+            style={{
+              width: innerSize,
+              height: innerSize,
+              background: 'radial-gradient(ellipse at 45% 40%, #3a332c 0%, #1a1714 100%)',
+              boxShadow: 'inset 0 1px 3px rgba(0,0,0,0.6)',
             }}
           />
         </div>
-        <div
-          className="rounded-full bg-[#15181e] shadow-[0_2px_5px_rgba(0,0,0,0.5)] pointer-events-none"
-          style={{ width: innerSize, height: innerSize }}
-        />
       </div>
-      <div className="text-center font-mono text-xs">
-        <div className="text-muted-foreground font-semibold uppercase tracking-wider text-[10px]">{label}</div>
+      <div className="text-center font-mono text-xs -mt-1">
+        <div className="text-[#9a8e7e] font-semibold uppercase tracking-wider text-[10px]">{label}</div>
         <div className="mt-0.5 text-[10px]" style={{ color: accentColor }}>{formattedVal}</div>
       </div>
     </div>

@@ -4,30 +4,30 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-  --color-background: #0f1115;
-  --color-foreground: #e2e8f0;
-  --color-card: #15181e;
-  --color-card-foreground: #e2e8f0;
-  --color-popover: #15181e;
-  --color-popover-foreground: #e2e8f0;
-  --color-primary: #00f0ff;
-  --color-primary-foreground: #000000;
-  --color-secondary: #272a30;
-  --color-secondary-foreground: #e2e8f0;
-  --color-muted: #1e2128;
-  --color-muted-foreground: #8b949e;
-  --color-accent: #00f0ff;
-  --color-accent-foreground: #000000;
-  --color-destructive: #ff3366;
-  --color-destructive-foreground: #e2e8f0;
-  --color-border: #272a30;
-  --color-input: #1e2128;
-  --color-ring: #00f0ff;
+  --color-background: #1a1714;
+  --color-foreground: #e8dcc8;
+  --color-card: #2a2520;
+  --color-card-foreground: #e8dcc8;
+  --color-popover: #2a2520;
+  --color-popover-foreground: #e8dcc8;
+  --color-primary: #e8a030;
+  --color-primary-foreground: #1a1714;
+  --color-secondary: #3a332c;
+  --color-secondary-foreground: #e8dcc8;
+  --color-muted: #2e2822;
+  --color-muted-foreground: #9a8e7e;
+  --color-accent: #e8a030;
+  --color-accent-foreground: #1a1714;
+  --color-destructive: #cc3333;
+  --color-destructive-foreground: #e8dcc8;
+  --color-border: #3a332c;
+  --color-input: #2e2822;
+  --color-ring: #e8a030;
   --font-sans: 'Space Mono', monospace;
   --font-mono: 'Space Mono', monospace;
-  --radius-lg: 0.5rem;
-  --radius-md: 0.375rem;
-  --radius-sm: 0.25rem;
+  --radius-lg: 0.25rem;
+  --radius-md: 0.2rem;
+  --radius-sm: 0.15rem;
 }
 
 @layer base {
@@ -35,6 +35,37 @@
     @apply border-border;
   }
   body {
-    @apply font-sans antialiased bg-[#0f1115] text-[#e2e8f0];
+    @apply font-sans antialiased bg-[#1a1714] text-[#e8dcc8];
   }
+}
+
+.wood-grain {
+  background: linear-gradient(
+    90deg,
+    #3d2b1a 0%,
+    #5a3d24 8%,
+    #4a321e 12%,
+    #5c3f26 20%,
+    #4e3520 25%,
+    #6b4830 35%,
+    #4a321e 40%,
+    #5a3d24 50%,
+    #3d2b1a 55%,
+    #5c3f26 65%,
+    #4e3520 70%,
+    #6b4830 80%,
+    #5a3d24 90%,
+    #3d2b1a 100%
+  );
+}
+
+.panel-groove {
+  box-shadow:
+    inset 1px 1px 0 rgba(255,255,255,0.04),
+    inset -1px -1px 0 rgba(0,0,0,0.3),
+    0 2px 8px rgba(0,0,0,0.4);
+}
+
+.led-glow {
+  box-shadow: 0 0 6px currentColor, 0 0 2px currentColor;
 }

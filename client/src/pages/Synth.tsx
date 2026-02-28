@@ -23,10 +23,10 @@ const DICE_LABELS: Record<DiceMode, string> = {
 };
 
 const DICE_COLORS: Record<DiceMode, string> = {
-  conservative: 'text-green-400 border-green-400/50',
-  moderate: 'text-yellow-400 border-yellow-400/50',
-  chaotic: 'text-red-400 border-red-400/50',
-  percussive: 'text-fuchsia-400 border-fuchsia-400/50',
+  conservative: 'text-[#6cba6c] border-[#6cba6c]/50',
+  moderate: 'text-[#e8a030] border-[#e8a030]/50',
+  chaotic: 'text-[#cc3333] border-[#cc3333]/50',
+  percussive: 'text-[#cc66aa] border-[#cc66aa]/50',
 };
 
 export default function Synth() {
@@ -274,60 +274,60 @@ export default function Synth() {
   ];
 
   return (
-    <div className="min-h-screen bg-background text-foreground flex flex-col p-4 md:p-8" onClick={handleStartAudio}>
-      <header className="flex justify-between items-center mb-6 border-b border-border pb-4">
+    <div className="min-h-screen bg-background text-foreground flex flex-col" onClick={handleStartAudio}>
+      <div className="wood-grain h-3 w-full"></div>
+      <header className="flex justify-between items-center px-4 md:px-8 py-3 bg-[#2a2520] border-b border-[#3a332c]">
         <div className="flex items-center gap-3">
-          <div className="w-8 h-8 rounded bg-primary flex items-center justify-center">
-            <div className="w-4 h-4 rounded-full bg-background"></div>
-          </div>
-          <h1 className="text-2xl font-bold tracking-widest uppercase text-primary drop-shadow-[0_0_10px_rgba(0,240,255,0.5)]" data-testid="text-app-title">SemiMod</h1>
+          <div className="w-3 h-3 rounded-full bg-[#cc3333] led-glow text-[#cc3333]"></div>
+          <h1 className="text-2xl font-bold tracking-[0.3em] uppercase text-[#e8dcc8]" data-testid="text-app-title">SemiMod</h1>
+          <span className="text-[9px] tracking-widest text-[#9a8e7e] uppercase hidden md:inline ml-2">programmable voice</span>
         </div>
-        <div className="flex gap-2 items-center">
+        <div className="flex gap-1.5 items-center">
           <button
             onClick={(e) => { e.stopPropagation(); setIsFlipped(!isFlipped); }}
-            className={`flex items-center gap-1.5 bg-card border px-3 py-2 rounded text-xs transition-colors ${isFlipped ? 'border-primary/50 text-primary' : 'border-border text-muted-foreground hover:text-foreground hover:border-primary/50'}`}
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-sm text-[10px] font-bold uppercase tracking-wider transition-colors ${isFlipped ? 'bg-[#e8a030] text-[#1a1714]' : 'bg-[#3a332c] text-[#9a8e7e] hover:text-[#e8dcc8] hover:bg-[#4a3f35]'}`}
             data-testid="button-flip"
           >
-            <RotateCcw size={14} />
+            <RotateCcw size={12} />
             {isFlipped ? 'FRONT' : 'BACK'}
           </button>
           <button
             onClick={(e) => { e.stopPropagation(); handleConnectMidi(); }}
-            className={`flex items-center gap-1.5 bg-card border px-3 py-2 rounded text-xs transition-colors ${midiConnected ? 'border-green-500/50 text-green-400' : 'border-border text-muted-foreground hover:text-foreground hover:border-primary/50'}`}
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-sm text-[10px] font-bold uppercase tracking-wider transition-colors ${midiConnected ? 'bg-[#6cba6c] text-[#1a1714]' : 'bg-[#3a332c] text-[#9a8e7e] hover:text-[#e8dcc8] hover:bg-[#4a3f35]'}`}
             data-testid="button-midi"
           >
-            <Usb size={14} />
+            <Usb size={12} />
             MIDI
           </button>
           <button
             onClick={(e) => { e.stopPropagation(); setShowSaveDialog(true); }}
-            className="flex items-center gap-1.5 bg-card border border-border px-3 py-2 rounded text-xs hover:border-primary/50 transition-colors text-muted-foreground hover:text-foreground"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-sm text-[10px] font-bold uppercase tracking-wider bg-[#3a332c] text-[#9a8e7e] hover:text-[#e8dcc8] hover:bg-[#4a3f35] transition-colors"
             data-testid="button-save-patch"
           >
-            <Save size={14} />
+            <Save size={12} />
             SAVE
           </button>
           <button
             onClick={(e) => { e.stopPropagation(); setShowLoadDialog(true); }}
-            className="flex items-center gap-1.5 bg-card border border-border px-3 py-2 rounded text-xs hover:border-primary/50 transition-colors text-muted-foreground hover:text-foreground"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-sm text-[10px] font-bold uppercase tracking-wider bg-[#3a332c] text-[#9a8e7e] hover:text-[#e8dcc8] hover:bg-[#4a3f35] transition-colors"
             data-testid="button-load-patch"
           >
-            <FolderOpen size={14} />
+            <FolderOpen size={12} />
             LOAD
           </button>
           <button 
             onClick={handleToggleRecord}
             disabled={isProcessing}
-            className={`flex items-center gap-1.5 bg-card border px-3 py-2 rounded text-xs transition-colors ${isRecording ? 'border-destructive text-destructive animate-pulse' : 'border-border hover:border-primary/50 text-muted-foreground hover:text-foreground'} ${isProcessing ? 'opacity-50 cursor-not-allowed' : ''}`}
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-sm text-[10px] font-bold uppercase tracking-wider transition-colors ${isRecording ? 'bg-[#cc3333] text-white animate-pulse' : 'bg-[#3a332c] text-[#9a8e7e] hover:text-[#e8dcc8] hover:bg-[#4a3f35]'} ${isProcessing ? 'opacity-50 cursor-not-allowed' : ''}`}
             data-testid="button-record"
           >
-            {isProcessing ? <div className="w-3 h-3 border-2 border-primary border-t-transparent rounded-full animate-spin"></div> : isRecording ? <Square size={14} className="fill-destructive" /> : <Circle size={14} className="text-destructive fill-destructive" />}
+            {isProcessing ? <div className="w-3 h-3 border-2 border-[#e8a030] border-t-transparent rounded-full animate-spin"></div> : isRecording ? <Square size={12} className="fill-white" /> : <Circle size={12} className="text-[#cc3333] fill-[#cc3333]" />}
             {isProcessing ? 'WAIT' : isRecording ? 'STOP' : 'REC'}
           </button>
         </div>
       </header>
 
-      <div className="flex-1 max-w-7xl mx-auto w-full" style={{ perspective: '2000px' }}>
+      <div className="flex-1 max-w-7xl mx-auto w-full p-4 md:p-6" style={{ perspective: '2000px' }}>
         <div
           className="relative w-full transition-transform duration-700 ease-in-out"
           style={{
@@ -344,15 +344,15 @@ export default function Synth() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-3">
           
           {/* OSC 1 */}
-          <div className="bg-card border border-border rounded-lg p-4 flex flex-col gap-3 relative overflow-hidden" data-testid="module-osc1">
-            <div className="absolute top-0 left-0 w-full h-1 bg-primary/20"></div>
+          <div className="bg-card border border-[#3a332c] rounded-sm p-4 flex flex-col gap-3 panel-groove relative" data-testid="module-osc1">
+            <div className="absolute top-0 left-0 w-full h-[2px] bg-[#e8a030]/40"></div>
             <div className="flex justify-between items-center">
-              <h2 className="font-bold uppercase tracking-wider text-xs text-muted-foreground">OSC 1</h2>
-              <button onClick={() => randomizeModule('osc1')} className="text-muted-foreground hover:text-primary transition-colors" data-testid="button-randomize-osc1"><Dices size={16} /></button>
+              <h2 className="font-bold uppercase tracking-[0.2em] text-xs text-[#e8dcc8]">OSC 1</h2>
+              <button onClick={() => randomizeModule('osc1')} className="text-[#9a8e7e] hover:text-[#e8a030] transition-colors" data-testid="button-randomize-osc1"><Dices size={14} /></button>
             </div>
             <div className="flex justify-between gap-1">
               {['sine', 'square', 'sawtooth', 'triangle'].map(t => (
-                <button key={t} onClick={() => setParam('osc1', 'type', t as any)} className={`flex-1 py-1 text-[10px] uppercase rounded border ${patch.osc1.type === t ? 'border-primary text-primary bg-primary/10' : 'border-border text-muted-foreground hover:border-muted-foreground'}`} data-testid={`button-osc1-${t}`}>{t.slice(0,3)}</button>
+                <button key={t} onClick={() => setParam('osc1', 'type', t as any)} className={`flex-1 py-1 text-[10px] uppercase rounded-sm border ${patch.osc1.type === t ? 'border-[#e8a030] text-[#e8a030] bg-[#e8a030]/10' : 'border-[#3a332c] text-[#9a8e7e] hover:border-[#5a4e40]'}`} data-testid={`button-osc1-${t}`}>{t.slice(0,3)}</button>
               ))}
             </div>
             <div className="flex justify-around">
@@ -362,15 +362,15 @@ export default function Synth() {
           </div>
 
           {/* OSC 2 */}
-          <div className="bg-card border border-border rounded-lg p-4 flex flex-col gap-3 relative overflow-hidden" data-testid="module-osc2">
-            <div className="absolute top-0 left-0 w-full h-1 bg-primary/20"></div>
+          <div className="bg-card border border-[#3a332c] rounded-sm p-4 flex flex-col gap-3 panel-groove relative" data-testid="module-osc2">
+            <div className="absolute top-0 left-0 w-full h-[2px] bg-[#e8a030]/40"></div>
             <div className="flex justify-between items-center">
-              <h2 className="font-bold uppercase tracking-wider text-xs text-muted-foreground">OSC 2</h2>
-              <button onClick={() => randomizeModule('osc2')} className="text-muted-foreground hover:text-primary transition-colors" data-testid="button-randomize-osc2"><Dices size={16} /></button>
+              <h2 className="font-bold uppercase tracking-[0.2em] text-xs text-[#e8dcc8]">OSC 2</h2>
+              <button onClick={() => randomizeModule('osc2')} className="text-[#9a8e7e] hover:text-[#e8a030] transition-colors" data-testid="button-randomize-osc2"><Dices size={14} /></button>
             </div>
             <div className="flex justify-between gap-1">
               {['sine', 'square', 'sawtooth', 'triangle'].map(t => (
-                <button key={t} onClick={() => setParam('osc2', 'type', t as any)} className={`flex-1 py-1 text-[10px] uppercase rounded border ${patch.osc2.type === t ? 'border-primary text-primary bg-primary/10' : 'border-border text-muted-foreground hover:border-muted-foreground'}`} data-testid={`button-osc2-${t}`}>{t.slice(0,3)}</button>
+                <button key={t} onClick={() => setParam('osc2', 'type', t as any)} className={`flex-1 py-1 text-[10px] uppercase rounded-sm border ${patch.osc2.type === t ? 'border-[#e8a030] text-[#e8a030] bg-[#e8a030]/10' : 'border-[#3a332c] text-[#9a8e7e] hover:border-[#5a4e40]'}`} data-testid={`button-osc2-${t}`}>{t.slice(0,3)}</button>
               ))}
             </div>
             <div className="flex justify-around">
@@ -380,18 +380,18 @@ export default function Synth() {
           </div>
 
           {/* FILTER */}
-          <div className="bg-card border border-border rounded-lg p-4 flex flex-col gap-3 relative overflow-hidden" data-testid="module-filter">
-            <div className="absolute top-0 left-0 w-full h-1 bg-[#ffb347]/20"></div>
+          <div className="bg-card border border-[#3a332c] rounded-sm p-4 flex flex-col gap-3 panel-groove relative" data-testid="module-filter">
+            <div className="absolute top-0 left-0 w-full h-[2px] bg-[#cc8833]/40"></div>
             <div className="flex justify-between items-center">
-              <h2 className="font-bold uppercase tracking-wider text-xs text-muted-foreground">Filter</h2>
-              <button onClick={() => randomizeModule('filter')} className="text-muted-foreground hover:text-[#ffb347] transition-colors" data-testid="button-randomize-filter"><Dices size={16} /></button>
+              <h2 className="font-bold uppercase tracking-[0.2em] text-xs text-[#e8dcc8]">Filter</h2>
+              <button onClick={() => randomizeModule('filter')} className="text-[#9a8e7e] hover:text-[#cc8833] transition-colors" data-testid="button-randomize-filter"><Dices size={14} /></button>
             </div>
             <div className="grid grid-cols-2 gap-2">
-              <Knob label="Cutoff" value={patch.filter.cutoff} min={20} max={10000} onChange={(v) => setParam('filter', 'cutoff', v)} format={(v) => `${Math.round(v)}`} />
-              <Knob label="Reso" value={patch.filter.resonance} min={0} max={20} onChange={(v) => setParam('filter', 'resonance', v)} format={(v) => v.toFixed(1)} />
-              <Knob label="Env" value={patch.filter.envAmount} min={-1} max={1} onChange={(v) => setParam('filter', 'envAmount', v)} format={(v) => v.toFixed(2)} />
+              <Knob label="Cutoff" value={patch.filter.cutoff} min={20} max={10000} onChange={(v) => setParam('filter', 'cutoff', v)} format={(v) => `${Math.round(v)}`} color="#cc8833" />
+              <Knob label="Reso" value={patch.filter.resonance} min={0} max={20} onChange={(v) => setParam('filter', 'resonance', v)} format={(v) => v.toFixed(1)} color="#cc8833" />
+              <Knob label="Env" value={patch.filter.envAmount} min={-1} max={1} onChange={(v) => setParam('filter', 'envAmount', v)} format={(v) => v.toFixed(2)} color="#cc8833" />
               <div className="flex flex-col justify-end">
-                <select className="bg-background border border-border text-[10px] uppercase p-1 rounded text-[#ffb347] w-full outline-none" value={patch.filter.type} onChange={(e) => setParam('filter', 'type', e.target.value as any)} data-testid="select-filter-type">
+                <select className="bg-[#1a1714] border border-[#3a332c] text-[10px] uppercase p-1 rounded-sm text-[#cc8833] w-full outline-none" value={patch.filter.type} onChange={(e) => setParam('filter', 'type', e.target.value as any)} data-testid="select-filter-type">
                   <option value="lowpass">LPF</option>
                   <option value="highpass">HPF</option>
                   <option value="bandpass">BPF</option>
@@ -401,32 +401,32 @@ export default function Synth() {
           </div>
 
           {/* AMP ENV */}
-          <div className="bg-card border border-border rounded-lg p-4 flex flex-col gap-3 relative overflow-hidden" data-testid="module-ampenv">
-            <div className="absolute top-0 left-0 w-full h-1 bg-[#ff3366]/20"></div>
+          <div className="bg-card border border-[#3a332c] rounded-sm p-4 flex flex-col gap-3 panel-groove relative" data-testid="module-ampenv">
+            <div className="absolute top-0 left-0 w-full h-[2px] bg-[#cc3333]/40"></div>
             <div className="flex justify-between items-center">
-              <h2 className="font-bold uppercase tracking-wider text-xs text-muted-foreground">Amp Env</h2>
-              <button onClick={() => randomizeModule('ampEnv')} className="text-muted-foreground hover:text-[#ff3366] transition-colors" data-testid="button-randomize-ampenv"><Dices size={16} /></button>
+              <h2 className="font-bold uppercase tracking-[0.2em] text-xs text-[#e8dcc8]">Amp Env</h2>
+              <button onClick={() => randomizeModule('ampEnv')} className="text-[#9a8e7e] hover:text-[#cc3333] transition-colors" data-testid="button-randomize-ampenv"><Dices size={14} /></button>
             </div>
             <div className="grid grid-cols-2 gap-2">
-              <Knob label="A" value={patch.ampEnv.attack} min={0} max={2} onChange={(v) => setParam('ampEnv', 'attack', v)} format={(v) => `${v.toFixed(2)}s`} />
-              <Knob label="D" value={patch.ampEnv.decay} min={0} max={2} onChange={(v) => setParam('ampEnv', 'decay', v)} format={(v) => `${v.toFixed(2)}s`} />
-              <Knob label="S" value={patch.ampEnv.sustain} min={0} max={1} onChange={(v) => setParam('ampEnv', 'sustain', v)} format={(v) => v.toFixed(2)} />
-              <Knob label="R" value={patch.ampEnv.release} min={0.01} max={5} onChange={(v) => setParam('ampEnv', 'release', v)} format={(v) => `${v.toFixed(2)}s`} />
+              <Knob label="A" value={patch.ampEnv.attack} min={0} max={2} onChange={(v) => setParam('ampEnv', 'attack', v)} format={(v) => `${v.toFixed(2)}s`} color="#cc3333" />
+              <Knob label="D" value={patch.ampEnv.decay} min={0} max={2} onChange={(v) => setParam('ampEnv', 'decay', v)} format={(v) => `${v.toFixed(2)}s`} color="#cc3333" />
+              <Knob label="S" value={patch.ampEnv.sustain} min={0} max={1} onChange={(v) => setParam('ampEnv', 'sustain', v)} format={(v) => v.toFixed(2)} color="#cc3333" />
+              <Knob label="R" value={patch.ampEnv.release} min={0.01} max={5} onChange={(v) => setParam('ampEnv', 'release', v)} format={(v) => `${v.toFixed(2)}s`} color="#cc3333" />
             </div>
           </div>
 
           {/* DELAY */}
-          <div className="bg-card border border-border rounded-lg p-4 flex flex-col gap-3 relative overflow-hidden" data-testid="module-delay">
-            <div className="absolute top-0 left-0 w-full h-1 bg-[#b45eff]/20"></div>
+          <div className="bg-card border border-[#3a332c] rounded-sm p-4 flex flex-col gap-3 panel-groove relative" data-testid="module-delay">
+            <div className="absolute top-0 left-0 w-full h-[2px] bg-[#7a6aaa]/40"></div>
             <div className="flex justify-between items-center">
-              <h2 className="font-bold uppercase tracking-wider text-xs text-muted-foreground">Delay</h2>
-              <button onClick={() => randomizeModule('delay')} className="text-muted-foreground hover:text-[#b45eff] transition-colors" data-testid="button-randomize-delay"><Dices size={16} /></button>
+              <h2 className="font-bold uppercase tracking-[0.2em] text-xs text-[#e8dcc8]">Delay</h2>
+              <button onClick={() => randomizeModule('delay')} className="text-[#9a8e7e] hover:text-[#7a6aaa] transition-colors" data-testid="button-randomize-delay"><Dices size={14} /></button>
             </div>
             <div className="grid grid-cols-2 gap-2">
-              <Knob label="Time" value={patch.delay.time} min={0} max={1.5} onChange={(v) => setParam('delay', 'time', v)} format={(v) => `${v.toFixed(2)}s`} />
-              <Knob label="Fdbk" value={patch.delay.feedback} min={0} max={0.9} onChange={(v) => setParam('delay', 'feedback', v)} format={(v) => v.toFixed(2)} />
+              <Knob label="Time" value={patch.delay.time} min={0} max={1.5} onChange={(v) => setParam('delay', 'time', v)} format={(v) => `${v.toFixed(2)}s`} color="#7a6aaa" />
+              <Knob label="Fdbk" value={patch.delay.feedback} min={0} max={0.9} onChange={(v) => setParam('delay', 'feedback', v)} format={(v) => v.toFixed(2)} color="#7a6aaa" />
               <div className="col-span-2 flex justify-center">
-                <Knob label="Mix" value={patch.delay.mix} min={0} max={1} onChange={(v) => setParam('delay', 'mix', v)} format={(v) => v.toFixed(2)} />
+                <Knob label="Mix" value={patch.delay.mix} min={0} max={1} onChange={(v) => setParam('delay', 'mix', v)} format={(v) => v.toFixed(2)} color="#7a6aaa" />
               </div>
             </div>
           </div>
@@ -436,20 +436,20 @@ export default function Synth() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
           
           {/* DISTORTION */}
-          <div className="bg-card border border-border rounded-lg p-4 flex flex-col gap-3 relative overflow-hidden" data-testid="module-distortion">
-            <div className="absolute top-0 left-0 w-full h-1 bg-[#ff6b35]/20"></div>
+          <div className="bg-card border border-[#3a332c] rounded-sm p-4 flex flex-col gap-3 panel-groove relative" data-testid="module-distortion">
+            <div className="absolute top-0 left-0 w-full h-[2px] bg-[#cc6633]/40"></div>
             <div className="flex justify-between items-center">
-              <h2 className="font-bold uppercase tracking-wider text-xs text-muted-foreground">Distortion</h2>
-              <button onClick={() => randomizeModule('distortion')} className="text-muted-foreground hover:text-[#ff6b35] transition-colors" data-testid="button-randomize-distortion"><Dices size={16} /></button>
+              <h2 className="font-bold uppercase tracking-[0.2em] text-xs text-[#e8dcc8]">Distortion</h2>
+              <button onClick={() => randomizeModule('distortion')} className="text-[#9a8e7e] hover:text-[#cc6633] transition-colors" data-testid="button-randomize-distortion"><Dices size={14} /></button>
             </div>
             <div className="flex justify-around">
-              <Knob label="Drive" value={patch.distortion.amount} min={0} max={100} onChange={(v) => setParam('distortion', 'amount', v)} format={(v) => Math.round(v).toString()} />
-              <Knob label="Mix" value={patch.distortion.mix} min={0} max={1} onChange={(v) => setParam('distortion', 'mix', v)} format={(v) => v.toFixed(2)} />
+              <Knob label="Drive" value={patch.distortion.amount} min={0} max={100} onChange={(v) => setParam('distortion', 'amount', v)} format={(v) => Math.round(v).toString()} color="#cc6633" />
+              <Knob label="Mix" value={patch.distortion.mix} min={0} max={1} onChange={(v) => setParam('distortion', 'mix', v)} format={(v) => v.toFixed(2)} color="#cc6633" />
             </div>
             <div className="flex flex-col gap-1.5 px-1">
               <div className="flex justify-between items-center">
-                <span className="text-[9px] font-mono text-muted-foreground uppercase tracking-wider">Character</span>
-                <span className="text-[9px] font-mono text-[#ff6b35]" data-testid="text-distortion-character">
+                <span className="text-[9px] font-mono text-[#9a8e7e] uppercase tracking-wider">Character</span>
+                <span className="text-[9px] font-mono text-[#cc6633]" data-testid="text-distortion-character">
                   {patch.distortion.character <= 0.33 ? 'SATURATION' : patch.distortion.character <= 0.66 ? 'HEAVY' : 'OBLITERATE'}
                 </span>
               </div>
@@ -460,10 +460,10 @@ export default function Synth() {
                 step={0.01}
                 value={patch.distortion.character}
                 onChange={(e) => setParam('distortion', 'character', parseFloat(e.target.value))}
-                className="w-full h-3 appearance-none bg-[#1e2128] rounded-full cursor-pointer touch-none [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-7 [&::-webkit-slider-thumb]:h-7 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-[#ff6b35] [&::-webkit-slider-thumb]:shadow-[0_0_10px_rgba(255,107,53,0.6)] [&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:border-[#ff8c5a] [&::-moz-range-thumb]:w-7 [&::-moz-range-thumb]:h-7 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:bg-[#ff6b35] [&::-moz-range-thumb]:border-2 [&::-moz-range-thumb]:border-[#ff8c5a] [&::-moz-range-thumb]:shadow-[0_0_10px_rgba(255,107,53,0.6)]"
+                className="w-full h-2 appearance-none bg-[#1a1714] rounded-sm cursor-pointer touch-none [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-6 [&::-webkit-slider-thumb]:h-6 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-[#cc6633] [&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:border-[#dd7744] [&::-webkit-slider-thumb]:shadow-[0_2px_4px_rgba(0,0,0,0.4)] [&::-moz-range-thumb]:w-6 [&::-moz-range-thumb]:h-6 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:bg-[#cc6633] [&::-moz-range-thumb]:border-2 [&::-moz-range-thumb]:border-[#dd7744]"
                 data-testid="slider-distortion-character"
               />
-              <div className="flex justify-between text-[7px] font-mono text-muted-foreground/40">
+              <div className="flex justify-between text-[7px] font-mono text-[#9a8e7e]/40">
                 <span>SAT</span>
                 <span>HEAVY</span>
                 <span>OBLTR</span>
@@ -472,28 +472,28 @@ export default function Synth() {
           </div>
 
           {/* BITCRUSHER */}
-          <div className="bg-card border border-border rounded-lg p-4 flex flex-col gap-3 relative overflow-hidden" data-testid="module-bitcrusher">
-            <div className="absolute top-0 left-0 w-full h-1 bg-[#39ff14]/20"></div>
+          <div className="bg-card border border-[#3a332c] rounded-sm p-4 flex flex-col gap-3 panel-groove relative" data-testid="module-bitcrusher">
+            <div className="absolute top-0 left-0 w-full h-[2px] bg-[#6cba6c]/40"></div>
             <div className="flex justify-between items-center">
-              <h2 className="font-bold uppercase tracking-wider text-xs text-muted-foreground">Bitcrusher</h2>
-              <button onClick={() => randomizeModule('bitcrusher')} className="text-muted-foreground hover:text-[#39ff14] transition-colors" data-testid="button-randomize-bitcrusher"><Dices size={16} /></button>
+              <h2 className="font-bold uppercase tracking-[0.2em] text-xs text-[#e8dcc8]">Bitcrusher</h2>
+              <button onClick={() => randomizeModule('bitcrusher')} className="text-[#9a8e7e] hover:text-[#6cba6c] transition-colors" data-testid="button-randomize-bitcrusher"><Dices size={14} /></button>
             </div>
             <div className="flex justify-around">
-              <Knob label="Bits" value={patch.bitcrusher.bitDepth} min={1} max={16} onChange={(v) => setParam('bitcrusher', 'bitDepth', Math.round(v))} format={(v) => Math.round(v).toString()} />
-              <Knob label="Crush" value={patch.bitcrusher.crush} min={1} max={40} onChange={(v) => setParam('bitcrusher', 'crush', Math.round(v))} format={(v) => `${Math.round(v)}x`} />
-              <Knob label="Mix" value={patch.bitcrusher.mix} min={0} max={1} onChange={(v) => setParam('bitcrusher', 'mix', v)} format={(v) => v.toFixed(2)} />
+              <Knob label="Bits" value={patch.bitcrusher.bitDepth} min={1} max={16} onChange={(v) => setParam('bitcrusher', 'bitDepth', Math.round(v))} format={(v) => Math.round(v).toString()} color="#6cba6c" />
+              <Knob label="Crush" value={patch.bitcrusher.crush} min={1} max={40} onChange={(v) => setParam('bitcrusher', 'crush', Math.round(v))} format={(v) => `${Math.round(v)}x`} color="#6cba6c" />
+              <Knob label="Mix" value={patch.bitcrusher.mix} min={0} max={1} onChange={(v) => setParam('bitcrusher', 'mix', v)} format={(v) => v.toFixed(2)} color="#6cba6c" />
             </div>
           </div>
 
           {/* RANDOMIZE + DICE MODE */}
-          <div className="bg-card border border-border rounded-lg p-4 flex flex-col justify-center items-center gap-3 group hover:border-primary/50 transition-colors cursor-pointer" onClick={randomizeAll} data-testid="button-randomize-all">
-            <div className="flex items-center gap-3 text-xl font-bold tracking-widest text-primary drop-shadow-[0_0_8px_rgba(0,240,255,0.3)] group-hover:drop-shadow-[0_0_15px_rgba(0,240,255,0.6)] transition-all">
+          <div className="bg-card border border-[#3a332c] rounded-sm p-4 flex flex-col justify-center items-center gap-3 panel-groove group hover:border-[#e8a030]/50 transition-colors cursor-pointer" onClick={randomizeAll} data-testid="button-randomize-all">
+            <div className="flex items-center gap-3 text-xl font-bold tracking-[0.2em] text-[#e8a030] transition-all">
               <Dices size={28} />
               RANDOMIZE
             </div>
             <button 
               onClick={(e) => { e.stopPropagation(); cycleDiceMode(); }}
-              className={`text-[10px] font-bold uppercase tracking-widest px-3 py-1 rounded border transition-colors ${DICE_COLORS[diceMode]}`}
+              className={`text-[10px] font-bold uppercase tracking-widest px-3 py-1 rounded-sm border transition-colors ${DICE_COLORS[diceMode]}`}
               data-testid="button-dice-mode"
             >
               {DICE_LABELS[diceMode]}
@@ -501,30 +501,30 @@ export default function Synth() {
           </div>
           
           {/* MIXER + MASTER */}
-          <div className="bg-card border border-border rounded-lg p-4 flex gap-4">
+          <div className="bg-card border border-[#3a332c] rounded-sm p-4 flex gap-4 panel-groove">
             <div className="flex flex-col gap-2 flex-1">
-              <h3 className="text-[10px] uppercase text-muted-foreground font-bold mb-1">Mixer</h3>
+              <h3 className="text-[10px] uppercase text-[#9a8e7e] font-bold tracking-[0.2em] mb-1">Mixer</h3>
               <div className="flex gap-2 justify-between">
                 <Knob label="O1" value={patch.mixer.osc1Level} min={0} max={1} onChange={(v) => setParam('mixer', 'osc1Level', v)} format={(v) => v.toFixed(2)} />
                 <Knob label="O2" value={patch.mixer.osc2Level} min={0} max={1} onChange={(v) => setParam('mixer', 'osc2Level', v)} format={(v) => v.toFixed(2)} />
                 <Knob label="Nse" value={patch.mixer.noiseLevel} min={0} max={1} onChange={(v) => setParam('mixer', 'noiseLevel', v)} format={(v) => v.toFixed(2)} />
               </div>
             </div>
-            <div className="w-px bg-border my-2"></div>
+            <div className="w-px bg-[#3a332c] my-2"></div>
             <div className="flex flex-col gap-2 justify-center px-2">
-              <h3 className="text-[10px] uppercase text-muted-foreground font-bold mb-1 text-center">Master</h3>
+              <h3 className="text-[10px] uppercase text-[#9a8e7e] font-bold tracking-[0.2em] mb-1 text-center">Master</h3>
               <Knob label="Vol" value={patch.master.volume} min={0} max={1} onChange={(v) => setParam('master', 'volume', v)} format={(v) => v.toFixed(2)} />
             </div>
           </div>
         </div>
 
         {/* Keyboard */}
-        <div className="bg-card border border-border rounded-lg p-4 mt-auto">
+        <div className="bg-card border border-[#3a332c] rounded-sm p-4 mt-auto panel-groove">
           <div className="flex justify-between items-center mb-3">
-            <h3 className="text-xs font-bold uppercase text-muted-foreground tracking-widest">Trigger <span className="text-[10px] text-muted-foreground/50 ml-2">Keys: A-K</span></h3>
+            <h3 className="text-xs font-bold uppercase text-[#9a8e7e] tracking-[0.2em]">Trigger <span className="text-[10px] text-[#9a8e7e]/50 ml-2">Keys: A-K</span></h3>
             <button 
               onClick={handleHold}
-              className={`flex items-center gap-2 px-4 py-2 rounded text-xs font-bold transition-all ${isPlaying ? 'bg-primary text-background drop-shadow-[0_0_10px_rgba(0,240,255,0.5)]' : 'bg-background text-primary border border-primary/50'}`}
+              className={`flex items-center gap-2 px-4 py-2 rounded-sm text-xs font-bold transition-all ${isPlaying ? 'bg-[#e8a030] text-[#1a1714]' : 'bg-[#1a1714] text-[#e8a030] border border-[#e8a030]/50'}`}
               data-testid="button-hold-note"
             >
               {isPlaying ? <Square size={14} fill="currentColor" /> : <Play size={14} fill="currentColor" />}
@@ -536,28 +536,28 @@ export default function Synth() {
             <button
               onClick={() => setKeyboardOctave(o => Math.max(1, o - 1))}
               disabled={keyboardOctave <= 1}
-              className="flex items-center justify-center w-8 h-8 rounded bg-card border border-border text-muted-foreground hover:text-foreground hover:border-primary/50 transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
+              className="flex items-center justify-center w-8 h-8 rounded-sm bg-[#3a332c] text-[#9a8e7e] hover:text-[#e8dcc8] hover:bg-[#4a3f35] transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
               data-testid="button-octave-down"
             >
               <ChevronLeft size={16} />
             </button>
-            <span className="text-xs font-mono text-primary uppercase tracking-wider min-w-[60px] text-center" data-testid="text-octave">OCT {keyboardOctave}</span>
+            <span className="text-xs font-mono text-[#e8a030] uppercase tracking-wider min-w-[60px] text-center" data-testid="text-octave">OCT {keyboardOctave}</span>
             <button
               onClick={() => setKeyboardOctave(o => Math.min(7, o + 1))}
               disabled={keyboardOctave >= 7}
-              className="flex items-center justify-center w-8 h-8 rounded bg-card border border-border text-muted-foreground hover:text-foreground hover:border-primary/50 transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
+              className="flex items-center justify-center w-8 h-8 rounded-sm bg-[#3a332c] text-[#9a8e7e] hover:text-[#e8dcc8] hover:bg-[#4a3f35] transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
               data-testid="button-octave-up"
             >
               <ChevronRight size={16} />
             </button>
-            <span className="text-[9px] font-mono text-muted-foreground/50 ml-2 hidden md:inline">Z/X to shift</span>
+            <span className="text-[9px] font-mono text-[#9a8e7e]/50 ml-2 hidden md:inline">Z/X to shift</span>
           </div>
 
-          <div className="relative h-28 flex select-none touch-none bg-background rounded-md border border-border p-1">
+          <div className="relative h-28 flex select-none touch-none bg-[#1a1714] rounded-sm border border-[#3a332c] p-1">
             <div className="flex w-full h-full gap-[2px]">
               {keys.filter(k => !k.isBlack).map((k) => (
-                <div key={k.note} onPointerDown={() => handleKeyPlay(k.freq)} onPointerUp={handleKeyStop} onPointerLeave={handleKeyStop} className={`flex-1 rounded flex flex-col items-center justify-end pb-1 text-[10px] font-mono transition-colors cursor-pointer ${activeNote === k.freq ? 'bg-primary text-background' : 'bg-[#1e2128] text-muted-foreground hover:bg-[#272a30]'}`} data-testid={`key-${k.note}`}>
-                  <span className="text-[8px] text-muted-foreground/40">{k.kb}</span>
+                <div key={k.note} onPointerDown={() => handleKeyPlay(k.freq)} onPointerUp={handleKeyStop} onPointerLeave={handleKeyStop} className={`flex-1 rounded-sm flex flex-col items-center justify-end pb-1 text-[10px] font-mono transition-colors cursor-pointer ${activeNote === k.freq ? 'bg-[#e8a030] text-[#1a1714]' : 'bg-[#e8dcc8] text-[#5a4e40] hover:bg-[#d8ccb8]'}`} data-testid={`key-${k.note}`}>
+                  <span className="text-[8px] opacity-40">{k.kb}</span>
                   <span>{k.note}</span>
                 </div>
               ))}
@@ -569,7 +569,7 @@ export default function Synth() {
                 return (
                   <div key={k.note} className="flex-1 relative">
                     {blackKey && (
-                      <div onPointerDown={(e) => { e.stopPropagation(); handleKeyPlay(blackKey.freq); }} onPointerUp={handleKeyStop} onPointerLeave={handleKeyStop} className={`absolute -right-[20%] w-[40%] h-full rounded shadow-md z-10 pointer-events-auto cursor-pointer ${activeNote === blackKey.freq ? 'bg-primary' : 'bg-[#0f1115] hover:bg-[#15181e] border border-border'}`} data-testid={`key-${blackKey.note.replace('#', 's')}`}></div>
+                      <div onPointerDown={(e) => { e.stopPropagation(); handleKeyPlay(blackKey.freq); }} onPointerUp={handleKeyStop} onPointerLeave={handleKeyStop} className={`absolute -right-[20%] w-[40%] h-full rounded-sm shadow-md z-10 pointer-events-auto cursor-pointer ${activeNote === blackKey.freq ? 'bg-[#e8a030]' : 'bg-[#1a1714] hover:bg-[#2a2520] border border-[#3a332c]'}`} data-testid={`key-${blackKey.note.replace('#', 's')}`}></div>
                     )}
                   </div>
                 );
@@ -581,7 +581,7 @@ export default function Synth() {
 
           {/* BACK FACE */}
           <div
-            className="absolute top-0 left-0 w-full min-h-[500px] flex flex-col gap-4 bg-background p-4 rounded-lg border border-border"
+            className="absolute top-0 left-0 w-full min-h-[500px] flex flex-col gap-4 bg-[#1a1714] p-4 rounded-sm border border-[#3a332c] panel-groove"
             style={{
               backfaceVisibility: 'hidden',
               transform: 'rotateY(180deg)',
@@ -595,13 +595,13 @@ export default function Synth() {
       {/* Save Dialog */}
       {showSaveDialog && (
         <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50" onClick={() => setShowSaveDialog(false)}>
-          <div className="bg-card border border-border rounded-lg p-6 w-[400px] max-w-[90vw]" onClick={(e) => e.stopPropagation()}>
+          <div className="bg-[#2a2520] border border-[#3a332c] rounded-sm p-6 w-[400px] max-w-[90vw] panel-groove" onClick={(e) => e.stopPropagation()}>
             <div className="flex justify-between items-center mb-4">
-              <h2 className="text-sm font-bold uppercase tracking-widest text-primary">Save Patch</h2>
-              <button onClick={() => setShowSaveDialog(false)} className="text-muted-foreground hover:text-foreground" data-testid="button-close-save"><X size={16} /></button>
+              <h2 className="text-sm font-bold uppercase tracking-[0.2em] text-[#e8a030]">Save Patch</h2>
+              <button onClick={() => setShowSaveDialog(false)} className="text-[#9a8e7e] hover:text-[#e8dcc8]" data-testid="button-close-save"><X size={16} /></button>
             </div>
-            <input type="text" placeholder="Patch name..." value={patchName} onChange={(e) => setPatchName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && handleSavePatch()} className="w-full bg-background border border-border rounded px-3 py-2 text-sm text-foreground outline-none focus:border-primary/50 mb-4" autoFocus data-testid="input-patch-name" />
-            <button onClick={handleSavePatch} disabled={!patchName.trim() || saveMutation.isPending} className="w-full bg-primary text-background py-2 rounded text-sm font-bold uppercase tracking-widest hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed transition-colors" data-testid="button-confirm-save">{saveMutation.isPending ? 'SAVING...' : 'SAVE PATCH'}</button>
+            <input type="text" placeholder="Patch name..." value={patchName} onChange={(e) => setPatchName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && handleSavePatch()} className="w-full bg-[#1a1714] border border-[#3a332c] rounded-sm px-3 py-2 text-sm text-[#e8dcc8] outline-none focus:border-[#e8a030]/50 mb-4" autoFocus data-testid="input-patch-name" />
+            <button onClick={handleSavePatch} disabled={!patchName.trim() || saveMutation.isPending} className="w-full bg-[#e8a030] text-[#1a1714] py-2 rounded-sm text-sm font-bold uppercase tracking-[0.2em] hover:bg-[#d89020] disabled:opacity-50 disabled:cursor-not-allowed transition-colors" data-testid="button-confirm-save">{saveMutation.isPending ? 'SAVING...' : 'SAVE PATCH'}</button>
           </div>
         </div>
       )}
