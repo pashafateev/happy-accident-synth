@@ -422,6 +422,29 @@ export default function Synth() {
               <Knob label="Drive" value={patch.distortion.amount} min={0} max={100} onChange={(v) => setParam('distortion', 'amount', v)} format={(v) => Math.round(v).toString()} />
               <Knob label="Mix" value={patch.distortion.mix} min={0} max={1} onChange={(v) => setParam('distortion', 'mix', v)} format={(v) => v.toFixed(2)} />
             </div>
+            <div className="flex flex-col gap-1.5 px-1">
+              <div className="flex justify-between items-center">
+                <span className="text-[9px] font-mono text-muted-foreground uppercase tracking-wider">Character</span>
+                <span className="text-[9px] font-mono text-[#ff6b35]" data-testid="text-distortion-character">
+                  {patch.distortion.character <= 0.33 ? 'SATURATION' : patch.distortion.character <= 0.66 ? 'HEAVY' : 'OBLITERATE'}
+                </span>
+              </div>
+              <input
+                type="range"
+                min={0}
+                max={1}
+                step={0.01}
+                value={patch.distortion.character}
+                onChange={(e) => setParam('distortion', 'character', parseFloat(e.target.value))}
+                className="w-full h-2 appearance-none bg-[#1e2128] rounded-full cursor-pointer accent-[#ff6b35] [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-[#ff6b35] [&::-webkit-slider-thumb]:shadow-[0_0_8px_rgba(255,107,53,0.6)] [&::-moz-range-thumb]:w-4 [&::-moz-range-thumb]:h-4 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:bg-[#ff6b35] [&::-moz-range-thumb]:border-0 [&::-moz-range-thumb]:shadow-[0_0_8px_rgba(255,107,53,0.6)]"
+                data-testid="slider-distortion-character"
+              />
+              <div className="flex justify-between text-[7px] font-mono text-muted-foreground/40">
+                <span>SAT</span>
+                <span>HEAVY</span>
+                <span>OBLTR</span>
+              </div>
+            </div>
           </div>
 
           {/* BITCRUSHER */}

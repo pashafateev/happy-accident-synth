@@ -1,12 +1,60 @@
 import { Patch, defaultPatch } from '../store/synthStore';
 
-function makeDistortionCurve(amount: number): Float32Array {
-  const k = amount;
+function makeSaturationCurve(drive: number): Float32Array {
   const n = 44100;
   const curve = new Float32Array(n);
+  const k = drive * 2;
   for (let i = 0; i < n; i++) {
     const x = (i * 2) / n - 1;
-    curve[i] = ((3 + k) * x * 20 * (Math.PI / 180)) / (Math.PI + k * Math.abs(x));
+    curve[i] = Math.tanh((1 + k) * x);
+  }
+  return curve;
+}
+
+function makeHeavyCurve(drive: number): Float32Array {
+  const n = 44100;
+  const curve = new Float32Array(n);
+  const k = 1 + drive * 10;
+  for (let i = 0; i < n; i++) {
+    const x = (i * 2) / n - 1;
+    const shaped = x * k;
+    curve[i] = shaped / (1 + Math.abs(shaped));
+    curve[i] = Math.sign(curve[i]) * Math.pow(Math.abs(curve[i]), 0.6);
+  }
+  return curve;
+}
+
+function makeObliterationCurve(drive: number): Float32Array {
+  const n = 44100;
+  const curve = new Float32Array(n);
+  const k = 1 + drive * 50;
+  for (let i = 0; i < n; i++) {
+    const x = (i * 2) / n - 1;
+    let s = x * k;
+    s = Math.max(-1, Math.min(1, s));
+    s = Math.sign(s) * Math.pow(Math.abs(s), 0.15);
+    const fold = Math.sin(s * Math.PI * (1 + drive * 0.5));
+    curve[i] = Math.max(-1, Math.min(1, fold));
+  }
+  return curve;
+}
+
+function makeDistortionCurve(amount: number, character: number): Float32Array {
+  const n = 44100;
+  const drive = amount / 100;
+  const sat = makeSaturationCurve(drive);
+  const heavy = makeHeavyCurve(drive);
+  const obliterate = makeObliterationCurve(drive);
+
+  const curve = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    if (character <= 0.5) {
+      const t = character * 2;
+      curve[i] = sat[i] * (1 - t) + heavy[i] * t;
+    } else {
+      const t = (character - 0.5) * 2;
+      curve[i] = heavy[i] * (1 - t) + obliterate[i] * t;
+    }
   }
   return curve;
 }
@@ -193,7 +241,7 @@ export class AudioEngine {
     
     // Distortion
     if (this.distortion && this.distortionDry && this.distortionWet) {
-      this.distortion.curve = makeDistortionCurve(patch.distortion.amount);
+      this.distortion.curve = makeDistortionCurve(patch.distortion.amount, patch.distortion.character ?? 0);
       this.distortionWet.gain.value = patch.distortion.mix;
       this.distortionDry.gain.value = 1.0 - patch.distortion.mix;
     }

@@ -35,6 +35,7 @@ export interface DelayParams {
 
 export interface DistortionParams {
   amount: number;
+  character: number;
   mix: number;
 }
 
@@ -70,7 +71,7 @@ export const defaultPatch: Patch = {
   filterEnv: { attack: 0.1, decay: 0.3, sustain: 0.2, release: 1.0 },
   ampEnv: { attack: 0.01, decay: 0.2, sustain: 0.8, release: 0.5 },
   delay: { time: 0.3, feedback: 0.4, mix: 0.2 },
-  distortion: { amount: 0, mix: 0 },
+  distortion: { amount: 0, character: 0, mix: 0 },
   bitcrusher: { bitDepth: 16, mix: 0 },
   master: { volume: 0.8 }
 };
@@ -83,7 +84,7 @@ const paramRanges: Record<string, Record<string, [number, number]>> = {
   filterEnv: { attack: [0, 2], decay: [0, 2], sustain: [0, 1], release: [0, 3] },
   ampEnv: { attack: [0, 2], decay: [0, 2], sustain: [0, 1], release: [0.01, 5] },
   delay: { time: [0, 1.5], feedback: [0, 0.9], mix: [0, 1] },
-  distortion: { amount: [0, 100], mix: [0, 1] },
+  distortion: { amount: [0, 100], character: [0, 1], mix: [0, 1] },
   bitcrusher: { bitDepth: [1, 16], mix: [0, 1] },
   master: { volume: [0, 1] },
 };
@@ -174,7 +175,8 @@ export const generateRandomPatch = (mode: DiceMode = 'chaotic', currentPatch?: P
       mix: Math.random() > 0.5 ? Math.random() * 0.6 : 0,
     },
     distortion: {
-      amount: Math.random() > 0.6 ? Math.random() * 80 : 0,
+      amount: Math.random() > 0.6 ? Math.random() * 100 : 0,
+      character: Math.random(),
       mix: Math.random() > 0.6 ? Math.random() * 0.8 : 0,
     },
     bitcrusher: {
