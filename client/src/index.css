@@ -69,3 +69,11 @@
 .led-glow {
   box-shadow: 0 0 6px currentColor, 0 0 2px currentColor;
 }
+
+.scrollbar-hide {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.scrollbar-hide::-webkit-scrollbar {
+  display: none;
+}
