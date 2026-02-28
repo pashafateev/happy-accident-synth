@@ -20,6 +20,7 @@ const DICE_LABELS: Record<DiceMode, string> = {
   moderate: 'MOD',
   chaotic: 'CHAOS',
   percussive: 'PERC',
+  havoc: 'HAVOC',
 };
 
 const DICE_COLORS: Record<DiceMode, string> = {
@@ -27,6 +28,7 @@ const DICE_COLORS: Record<DiceMode, string> = {
   moderate: 'text-[#e8a030] border-[#e8a030]/50',
   chaotic: 'text-[#cc3333] border-[#cc3333]/50',
   percussive: 'text-[#cc66aa] border-[#cc66aa]/50',
+  havoc: 'text-[#ff2222] border-[#ff2222]/50',
 };
 
 export default function Synth() {
@@ -254,7 +256,7 @@ export default function Synth() {
   };
 
   const cycleDiceMode = () => {
-    const modes: DiceMode[] = ['conservative', 'moderate', 'chaotic', 'percussive'];
+    const modes: DiceMode[] = ['conservative', 'moderate', 'chaotic', 'percussive', 'havoc'];
     const idx = modes.indexOf(diceMode);
     setDiceMode(modes[(idx + 1) % modes.length]);
   };
@@ -434,8 +436,8 @@ export default function Synth() {
           </div>
         </div>
 
-        {/* Row 2: Distortion, Bitcrusher, Randomize, Mixer */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
+        {/* Row 2: Distortion, Bitcrusher, Reverb, Randomize, Mixer */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-3">
           
           {/* DISTORTION */}
           <div className="bg-card border border-[#3a332c] rounded-sm p-4 flex flex-col gap-3 panel-groove relative" data-testid="module-distortion">
@@ -484,6 +486,20 @@ export default function Synth() {
               <Knob label="Bits" value={patch.bitcrusher.bitDepth} min={1} max={16} onChange={(v) => setParam('bitcrusher', 'bitDepth', Math.round(v))} format={(v) => Math.round(v).toString()} color="#6cba6c" />
               <Knob label="Crush" value={patch.bitcrusher.crush} min={1} max={40} onChange={(v) => setParam('bitcrusher', 'crush', Math.round(v))} format={(v) => `${Math.round(v)}x`} color="#6cba6c" />
               <Knob label="Mix" value={patch.bitcrusher.mix} min={0} max={1} onChange={(v) => setParam('bitcrusher', 'mix', v)} format={(v) => v.toFixed(2)} color="#6cba6c" />
+            </div>
+          </div>
+
+          {/* REVERB */}
+          <div className="bg-card border border-[#3a332c] rounded-sm p-4 flex flex-col gap-3 panel-groove relative" data-testid="module-reverb">
+            <div className="absolute top-0 left-0 w-full h-[2px] bg-[#5588aa]/40"></div>
+            <div className="flex justify-between items-center">
+              <h2 className="font-bold uppercase tracking-[0.2em] text-xs text-[#e8dcc8]">Reverb</h2>
+              <button onClick={() => randomizeModule('reverb')} className="text-[#9a8e7e] hover:text-[#5588aa] transition-colors" data-testid="button-randomize-reverb"><Dices size={14} /></button>
+            </div>
+            <div className="flex justify-around">
+              <Knob label="Decay" value={patch.reverb?.decay ?? 1.5} min={0.1} max={10} onChange={(v) => setParam('reverb', 'decay', v)} format={(v) => `${v.toFixed(1)}s`} color="#5588aa" />
+              <Knob label="Size" value={patch.reverb?.size ?? 0.5} min={0} max={1} onChange={(v) => setParam('reverb', 'size', v)} format={(v) => v.toFixed(2)} color="#5588aa" />
+              <Knob label="Mix" value={patch.reverb?.mix ?? 0} min={0} max={1} onChange={(v) => setParam('reverb', 'mix', v)} format={(v) => v.toFixed(2)} color="#5588aa" />
             </div>
           </div>
 

@@ -15,10 +15,10 @@ A web-based synthesizer that generates creative sounds with randomized parameter
 
 ### Signal Chain
 ```
-[OSC 1] ──┐                    ┌─ per-voice ──────────────────────┐   ┌─ persistent effects ────────────────────────────────────┐
-           ├──► [MIXER GAINS] ──► [FILTER] ──► [AMP ENV] ──► [EFFECTS INPUT] ──► [DISTORTION] ──► [BITCRUSHER] ──► [DELAY] ──► [MASTER]
-[OSC 2] ──┘                    └──────────────────────────────────┘   └─────────────────────────────────────────────────────────┘   │
-[NOISE] ──┘                                                                                                                  [RECORDER]
+[OSC 1] ──┐                    ┌─ per-voice ──────────────────────┐   ┌─ persistent effects ──────────────────────────────────────────────┐
+           ├──► [MIXER GAINS] ──► [FILTER] ──► [AMP ENV] ──► [EFFECTS INPUT] ──► [DISTORTION] ──► [BITCRUSHER] ──► [DELAY] ──► [REVERB] ──► [MASTER]
+[OSC 2] ──┘                    └──────────────────────────────────┘   └────────────────────────────────────────────────────────────────────┘   │
+[NOISE] ──┘                                                                                                                            [RECORDER]
 ```
 - Per-voice nodes (filter, ampEnv, osc gains) are created on each noteOn and cleaned up after release
 - 3ms click guard on all envelope attack/release to prevent DC step discontinuities
@@ -26,9 +26,11 @@ A web-based synthesizer that generates creative sounds with randomized parameter
 
 ### Modulation System
 - **LFO 1**: Persistent OscillatorNode (sine/triangle/square/sawtooth), sampled via AnalyserNode (fftSize=32)
+- **LFO 2**: Audio-rate capable (0.1–200Hz), persistent OscillatorNode. For osc frequency/detune targets, connects directly to AudioParams via gain nodes (`lfo2FmOsc1`/`lfo2FmOsc2`) for sample-accurate FM — bypasses rAF loop for those targets
+- **Sample & Hold**: Stepped random value generator at configurable rate (0.5–50Hz), updated in rAF mod loop using `ctx.currentTime`
 - **ENV 1**: Separate modulation envelope with its own ADSR knobs + curve shape (linear/exponential/logarithmic), tracked in rAF loop
-- **Mod Matrix**: Source × target grid, 14 targets across filter/osc/mixer/distortion/delay modules
-- **Application**: `requestAnimationFrame` loop applies modulation offsets to Audio API parameters in real-time
+- **Mod Matrix**: Source × target grid (lfo1, lfo2, sampleHold, env1), targets across filter/osc/mixer/distortion/delay/reverb modules
+- **Application**: `requestAnimationFrame` loop applies modulation offsets to Audio API parameters in real-time (except LFO2→osc freq/detune which use direct AudioParam connections)
 - **Frequency modulation**: Uses ratio-based approach relative to currently playing note (not patch default)
 - **Flip Animation**: CSS 3D `rotateY(180deg)` with `preserve-3d` — BACK button flips synth to reveal ModMatrix
 
@@ -44,8 +46,11 @@ Patch {
   bitcrusher: BitcrusherParams (bitDepth, crush, mix)
   master: MasterParams (volume — locked at 0.8 during randomization)
   lfo1: LFOParams (rate, shape)
+  lfo2: LFOParams (rate 0.1–200Hz, shape)
+  sampleHold: SampleHoldParams (rate 0.5–50Hz)
+  reverb: ReverbParams (decay, size, mix)
   modEnv: ModEnvParams (attack, decay, sustain, release, shape: linear | exponential | logarithmic)
-  modMatrix: ModRouting[] (source, target, amount)
+  modMatrix: ModRouting[] (source: lfo1|lfo2|sampleHold|env1, target, amount)
 }
 ```
 
@@ -80,10 +85,12 @@ Patch {
 ## Effects Details
 - **Distortion character**: 0=Saturation (tanh), 0.5=Heavy (fold+power), 1.0=Obliterate (wavefolding + sine)
 - **Bitcrusher**: ScriptProcessorNode with `(2048, 2, 2)` — stereo channels; `_bitDepthValue` and `_sampleRateReduction` are instance properties
-- **Dice modes**: SAFE (conservative, ±15% deviation), MOD (moderate, ±50%), CHAOS (full random with percussive/pad coin flip), PERC (always short/punchy — tight envelopes, capped delay, lowpass bias)
+- **Reverb**: Algorithmic Schroeder-style — 4 comb filters (times: 0.0297, 0.0371, 0.0411, 0.0437s) with LPF + feedback gain; `updateReverbParams(decay, size, mix)` scales times and feedback dynamically
+- **Dice modes**: SAFE (conservative, ±15% deviation), MOD (moderate, ±50%), CHAOS (full random with LFO2/reverb sometimes, 2–4 mod routings), PERC (always short/punchy — tight envelopes, capped delay, lowpass bias), HAVOC (extreme — near self-oscillating resonance, all effects maxed, LFO2 at 20–200Hz FM, S&H modulation, 3–7 aggressive routings)
 - **Master volume**: Fixed at 0.8 in all randomize modes; octave excluded from randomization
 
 ## Phase Status
 - Phase 1 (MVP): Complete — synth engine, modules, keyboard, recording, WAV export, patch save/load
 - Phase 2: Complete — MIDI input, dice modes, distortion, bitcrusher, computer keyboard mapping
 - Phase 3: Complete — Modulation matrix with LFO/ENV routing, flip animation, envelope shape selector
+- Phase 4: Complete — LFO2 (audio-rate FM), Sample & Hold, reverb, HAVOC dice mode, enhanced CHAOS mode

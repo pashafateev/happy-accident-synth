@@ -95,6 +95,8 @@ export class AudioEngine {
   delayFeedback: GainNode | null = null;
   delayMix: GainNode | null = null;
   dryMix: GainNode | null = null;
+
+  reverbNodes: { delays: DelayNode[]; filters: BiquadFilterNode[]; gains: GainNode[]; wet: GainNode; dry: GainNode } | null = null;
   
   ampEnv: GainNode | null = null;
   
@@ -113,6 +115,19 @@ export class AudioEngine {
   lfoValue: number = 0;
   lfoAnalyser: AnalyserNode | null = null;
   lfoBuffer: Float32Array = new Float32Array(32);
+
+  lfo2Osc: OscillatorNode | null = null;
+  lfo2Gain: GainNode | null = null;
+  lfo2Value: number = 0;
+  lfo2Analyser: AnalyserNode | null = null;
+  lfo2Buffer: Float32Array = new Float32Array(32);
+
+  sampleHoldValue: number = 0;
+  sampleHoldLastTime: number = 0;
+  sampleHoldRate: number = 4;
+
+  lfo2FmOsc1: GainNode | null = null;
+  lfo2FmOsc2: GainNode | null = null;
 
   envValue: number = 0;
   noteOnTime: number = 0;
@@ -175,7 +190,6 @@ export class AudioEngine {
     this.effectsInput.connect(this.distortion);
     this.distortion.connect(this.distortionWet);
     
-    // Merge distortion -> bitcrusher mix
     const postDistortion = this.ctx.createGain();
     this.distortionDry.connect(postDistortion);
     this.distortionWet.connect(postDistortion);
@@ -184,7 +198,6 @@ export class AudioEngine {
     postDistortion.connect(this.bitcrusherNode);
     this.bitcrusherNode.connect(this.bitcrusherWet);
     
-    // Merge bitcrusher -> delay mix
     const postBitcrusher = this.ctx.createGain();
     this.bitcrusherDry.connect(postBitcrusher);
     this.bitcrusherWet.connect(postBitcrusher);
@@ -195,11 +208,28 @@ export class AudioEngine {
     this.delay.connect(this.delayFeedback);
     this.delayFeedback.connect(this.delay);
     this.delay.connect(this.delayMix);
-    
-    this.dryMix.connect(this.masterGain);
-    this.delayMix.connect(this.masterGain);
 
-    // LFO
+    const postDelay = this.ctx.createGain();
+    this.dryMix.connect(postDelay);
+    this.delayMix.connect(postDelay);
+
+    this.reverbNodes = this.createReverb();
+
+    postDelay.connect(this.reverbNodes.dry);
+
+    const reverbMerge = this.ctx.createGain();
+    for (let i = 0; i < this.reverbNodes.delays.length; i++) {
+      postDelay.connect(this.reverbNodes.delays[i]);
+      this.reverbNodes.delays[i].connect(this.reverbNodes.filters[i]);
+      this.reverbNodes.filters[i].connect(this.reverbNodes.gains[i]);
+      this.reverbNodes.gains[i].connect(this.reverbNodes.delays[i]);
+      this.reverbNodes.filters[i].connect(reverbMerge);
+    }
+
+    reverbMerge.connect(this.reverbNodes.wet);
+    this.reverbNodes.wet.connect(this.masterGain);
+    this.reverbNodes.dry.connect(this.masterGain);
+
     this.lfoOsc = this.ctx.createOscillator();
     this.lfoOsc.type = 'sine';
     this.lfoOsc.frequency.value = 2;
@@ -211,7 +241,65 @@ export class AudioEngine {
     this.lfoGain.connect(this.lfoAnalyser);
     this.lfoOsc.start();
 
+    this.lfo2Osc = this.ctx.createOscillator();
+    this.lfo2Osc.type = 'sine';
+    this.lfo2Osc.frequency.value = 5;
+    this.lfo2Gain = this.ctx.createGain();
+    this.lfo2Gain.gain.value = 1;
+    this.lfo2Analyser = this.ctx.createAnalyser();
+    this.lfo2Analyser.fftSize = 32;
+    this.lfo2Osc.connect(this.lfo2Gain);
+    this.lfo2Gain.connect(this.lfo2Analyser);
+    this.lfo2Osc.start();
+
+    this.sampleHoldLastTime = this.ctx.currentTime;
+    this.sampleHoldValue = Math.random() * 2 - 1;
+
     this.startModLoop();
+  }
+
+  private createReverb() {
+    const ctx = this.ctx!;
+    const combTimes = [0.0297, 0.0371, 0.0411, 0.0437];
+    const delays: DelayNode[] = [];
+    const gains: GainNode[] = [];
+    const filters: BiquadFilterNode[] = [];
+
+    for (let i = 0; i < combTimes.length; i++) {
+      const d = ctx.createDelay(0.1);
+      d.delayTime.value = combTimes[i];
+      const g = ctx.createGain();
+      g.gain.value = 0.7;
+      const f = ctx.createBiquadFilter();
+      f.type = 'lowpass';
+      f.frequency.value = 5000;
+      delays.push(d);
+      gains.push(g);
+      filters.push(f);
+    }
+
+    const wet = ctx.createGain();
+    wet.gain.value = 0;
+    const dry = ctx.createGain();
+    dry.gain.value = 1;
+
+    return { delays, filters, gains, wet, dry };
+  }
+
+  private updateReverbParams(decay: number, size: number, mix: number) {
+    if (!this.reverbNodes || !this.ctx) return;
+    const baseTimes = [0.0297, 0.0371, 0.0411, 0.0437];
+    const sizeScale = 0.5 + size * 2.0;
+    const fbGain = Math.min(0.95, 0.5 + (decay / 10) * 0.45);
+
+    for (let i = 0; i < this.reverbNodes.delays.length; i++) {
+      this.smoothParam(this.reverbNodes.delays[i].delayTime, baseTimes[i] * sizeScale, 0.05);
+      this.smoothParam(this.reverbNodes.gains[i].gain, fbGain);
+      const lpf = Math.max(1000, 8000 - decay * 500);
+      this.smoothParam(this.reverbNodes.filters[i].frequency, lpf);
+    }
+    this.smoothParam(this.reverbNodes.wet.gain, mix);
+    this.smoothParam(this.reverbNodes.dry.gain, 1.0 - mix * 0.5);
   }
 
   private startModLoop() {
@@ -221,6 +309,21 @@ export class AudioEngine {
       if (this.lfoAnalyser) {
         this.lfoAnalyser.getFloatTimeDomainData(this.lfoBuffer);
         this.lfoValue = this.lfoBuffer[0];
+      }
+
+      if (this.lfo2Analyser) {
+        this.lfo2Analyser.getFloatTimeDomainData(this.lfo2Buffer);
+        this.lfo2Value = this.lfo2Buffer[0];
+      }
+
+      if (this.ctx) {
+        const now = this.ctx.currentTime;
+        const shRate = this.sampleHoldRate;
+        const interval = 1.0 / shRate;
+        if (now - this.sampleHoldLastTime >= interval) {
+          this.sampleHoldValue = Math.random() * 2 - 1;
+          this.sampleHoldLastTime = now;
+        }
       }
 
       if (this.isPlaying && this.ctx) {
@@ -259,7 +362,20 @@ export class AudioEngine {
     const modValues: Record<string, number> = {};
 
     for (const routing of p.modMatrix) {
-      const sourceValue = routing.source === 'lfo1' ? this.lfoValue : this.envValue;
+      if (routing.source === 'lfo2' && (
+        routing.target === 'osc1.frequency' || routing.target === 'osc2.frequency' ||
+        routing.target === 'osc1.detune' || routing.target === 'osc2.detune'
+      )) {
+        continue;
+      }
+
+      let sourceValue: number;
+      switch (routing.source) {
+        case 'lfo1': sourceValue = this.lfoValue; break;
+        case 'lfo2': sourceValue = this.lfo2Value; break;
+        case 'sampleHold': sourceValue = this.sampleHoldValue; break;
+        default: sourceValue = this.envValue; break;
+      }
       const modAmount = sourceValue * routing.amount;
       const range = getParamRange(routing.target);
       if (!range) continue;
@@ -344,6 +460,15 @@ export class AudioEngine {
           this.delayMix.gain.setTargetAtTime(value, now, 0.01);
           this.dryMix.gain.setTargetAtTime(1.0 - value * 0.5, now, 0.01);
         }
+        break;
+      case 'reverb.decay':
+      case 'reverb.size':
+      case 'reverb.mix':
+        this.updateReverbParams(
+          target === 'reverb.decay' ? value : this.currentPatch.reverb?.decay ?? 1.5,
+          target === 'reverb.size' ? value : this.currentPatch.reverb?.size ?? 0.5,
+          target === 'reverb.mix' ? value : this.currentPatch.reverb?.mix ?? 0,
+        );
         break;
     }
   }
@@ -439,6 +564,10 @@ export class AudioEngine {
       this.smoothParam(this.delayMix.gain, patch.delay.mix);
       this.smoothParam(this.dryMix.gain, 1.0 - patch.delay.mix * 0.5);
     }
+
+    if (patch.reverb) {
+      this.updateReverbParams(patch.reverb.decay, patch.reverb.size, patch.reverb.mix);
+    }
     
     if (this.isPlaying) {
       if (this.osc1) {
@@ -460,6 +589,15 @@ export class AudioEngine {
       this.lfoOsc.type = patch.lfo1?.shape ?? 'sine';
       this.smoothParam(this.lfoOsc.frequency, patch.lfo1?.rate ?? 2);
     }
+
+    if (this.lfo2Osc) {
+      this.lfo2Osc.type = patch.lfo2?.shape ?? 'sine';
+      this.smoothParam(this.lfo2Osc.frequency, patch.lfo2?.rate ?? 5);
+    }
+
+    this.sampleHoldRate = patch.sampleHold?.rate ?? 4;
+
+    this.updateLfo2FmDepth();
   }
 
   private readonly CLICK_GUARD = 0.003;
@@ -488,6 +626,8 @@ export class AudioEngine {
     const oldOsc1Gain = this.osc1Gain;
     const oldOsc2Gain = this.osc2Gain;
     const oldNoiseGain = this.noiseGain;
+    const oldLfo2Fm1 = this.lfo2FmOsc1;
+    const oldLfo2Fm2 = this.lfo2FmOsc2;
 
     if (oldAmpEnv) {
       this.safeRampDown(oldAmpEnv.gain, now, fade);
@@ -504,6 +644,8 @@ export class AudioEngine {
       if (oldOsc1Gain) try { oldOsc1Gain.disconnect(); } catch {}
       if (oldOsc2Gain) try { oldOsc2Gain.disconnect(); } catch {}
       if (oldNoiseGain) try { oldNoiseGain.disconnect(); } catch {}
+      if (oldLfo2Fm1) try { oldLfo2Fm1.disconnect(); } catch {}
+      if (oldLfo2Fm2) try { oldLfo2Fm2.disconnect(); } catch {}
     }, (fade + 0.08) * 1000);
 
     this.ampEnv = null;
@@ -514,6 +656,8 @@ export class AudioEngine {
     this.osc1Gain = null;
     this.osc2Gain = null;
     this.noiseGain = null;
+    this.lfo2FmOsc1 = null;
+    this.lfo2FmOsc2 = null;
   }
 
   noteOn(baseFreq?: number) {
@@ -605,9 +749,56 @@ export class AudioEngine {
     this.ampEnv.gain.linearRampToValueAtTime(1, startTime + ampAttack);
     this.ampEnv.gain.linearRampToValueAtTime(p.ampEnv.sustain, startTime + ampAttack + p.ampEnv.decay);
     
+    if (this.lfo2FmOsc1) try { this.lfo2FmOsc1.disconnect(); } catch {}
+    if (this.lfo2FmOsc2) try { this.lfo2FmOsc2.disconnect(); } catch {}
+    this.lfo2FmOsc1 = this.ctx.createGain();
+    this.lfo2FmOsc2 = this.ctx.createGain();
+    this.lfo2FmOsc1.gain.value = 0;
+    this.lfo2FmOsc2.gain.value = 0;
+
+    if (this.lfo2Osc) {
+      this.lfo2Osc.connect(this.lfo2FmOsc1);
+      this.lfo2Osc.connect(this.lfo2FmOsc2);
+    }
+    this.lfo2FmOsc1.connect(this.osc1.frequency);
+    this.lfo2FmOsc2.connect(this.osc2.frequency);
+
+    this.updateLfo2FmDepth();
+
     this.osc1.start(startTime);
     this.osc2.start(startTime);
     this.noise.start(startTime);
+  }
+
+  private updateLfo2FmDepth() {
+    if (!this.ctx) return;
+    const p = this.currentPatch;
+    let osc1FmDepth = 0;
+    let osc2FmDepth = 0;
+
+    const baseFreq = this.playingBaseFreq || p.osc1.frequency;
+    const f1 = baseFreq * Math.pow(2, p.osc1.octave);
+    const f2 = (this.playingBaseFreq || p.osc2.frequency) * Math.pow(2, p.osc2.octave);
+
+    for (const routing of (p.modMatrix || [])) {
+      if (routing.source !== 'lfo2') continue;
+      if (routing.target === 'osc1.frequency') {
+        osc1FmDepth += routing.amount * f1;
+      } else if (routing.target === 'osc2.frequency') {
+        osc2FmDepth += routing.amount * f2;
+      } else if (routing.target === 'osc1.detune') {
+        osc1FmDepth += routing.amount * 100;
+      } else if (routing.target === 'osc2.detune') {
+        osc2FmDepth += routing.amount * 100;
+      }
+    }
+
+    if (this.lfo2FmOsc1) {
+      this.smoothParam(this.lfo2FmOsc1.gain, osc1FmDepth);
+    }
+    if (this.lfo2FmOsc2) {
+      this.smoothParam(this.lfo2FmOsc2.gain, osc2FmDepth);
+    }
   }
   
   noteOff() {
@@ -662,12 +853,19 @@ export class AudioEngine {
     this.ampEnv = null;
     this.filter = null;
 
+    const oldLfo2Fm1 = this.lfo2FmOsc1;
+    const oldLfo2Fm2 = this.lfo2FmOsc2;
+    this.lfo2FmOsc1 = null;
+    this.lfo2FmOsc2 = null;
+
     setTimeout(() => {
       if (oldAmpEnv) try { oldAmpEnv.disconnect(); } catch {}
       if (oldFilter) try { oldFilter.disconnect(); } catch {}
       if (oldOsc1Gain) try { oldOsc1Gain.disconnect(); } catch {}
       if (oldOsc2Gain) try { oldOsc2Gain.disconnect(); } catch {}
       if (oldNoiseGain) try { oldNoiseGain.disconnect(); } catch {}
+      if (oldLfo2Fm1) try { oldLfo2Fm1.disconnect(); } catch {}
+      if (oldLfo2Fm2) try { oldLfo2Fm2.disconnect(); } catch {}
     }, (release + 0.05) * 1000);
   }
   

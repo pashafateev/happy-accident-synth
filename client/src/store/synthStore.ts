@@ -45,6 +45,12 @@ export interface BitcrusherParams {
   mix: number;
 }
 
+export interface ReverbParams {
+  decay: number;
+  size: number;
+  mix: number;
+}
+
 export interface MasterParams {
   volume: number;
 }
@@ -57,6 +63,10 @@ export interface LFOParams {
   shape: LFOShape;
 }
 
+export interface SampleHoldParams {
+  rate: number;
+}
+
 export interface ModEnvParams {
   attack: number;
   decay: number;
@@ -65,7 +75,7 @@ export interface ModEnvParams {
   shape: EnvShape;
 }
 
-export type ModSource = 'lfo1' | 'env1';
+export type ModSource = 'lfo1' | 'lfo2' | 'env1' | 'sampleHold';
 
 export interface ModRouting {
   source: ModSource;
@@ -88,11 +98,16 @@ export const MOD_TARGETS: { id: string; label: string; group: string }[] = [
   { id: 'delay.time', label: 'Time', group: 'Delay' },
   { id: 'delay.feedback', label: 'FB', group: 'Delay' },
   { id: 'delay.mix', label: 'Mix', group: 'Delay' },
+  { id: 'reverb.decay', label: 'Decay', group: 'Reverb' },
+  { id: 'reverb.size', label: 'Size', group: 'Reverb' },
+  { id: 'reverb.mix', label: 'Mix', group: 'Reverb' },
 ];
 
 export const MOD_SOURCES: { id: ModSource; label: string }[] = [
   { id: 'lfo1', label: 'LFO 1' },
+  { id: 'lfo2', label: 'LFO 2' },
   { id: 'env1', label: 'ENV 1' },
+  { id: 'sampleHold', label: 'S&H' },
 ];
 
 export interface Patch {
@@ -105,13 +120,16 @@ export interface Patch {
   delay: DelayParams;
   distortion: DistortionParams;
   bitcrusher: BitcrusherParams;
+  reverb: ReverbParams;
   master: MasterParams;
   lfo1: LFOParams;
+  lfo2: LFOParams;
+  sampleHold: SampleHoldParams;
   modEnv: ModEnvParams;
   modMatrix: ModRouting[];
 }
 
-export type DiceMode = 'conservative' | 'moderate' | 'chaotic' | 'percussive';
+export type DiceMode = 'conservative' | 'moderate' | 'chaotic' | 'percussive' | 'havoc';
 
 export const defaultPatch: Patch = {
   osc1: { type: 'sawtooth', frequency: 440, detune: 0, octave: 0 },
@@ -123,8 +141,11 @@ export const defaultPatch: Patch = {
   delay: { time: 0.3, feedback: 0.4, mix: 0.2 },
   distortion: { amount: 0, character: 0, mix: 0 },
   bitcrusher: { bitDepth: 16, crush: 1, mix: 0 },
+  reverb: { decay: 1.5, size: 0.5, mix: 0 },
   master: { volume: 0.8 },
   lfo1: { rate: 2, shape: 'sine' },
+  lfo2: { rate: 5, shape: 'sine' },
+  sampleHold: { rate: 4 },
   modEnv: { attack: 0.01, decay: 0.4, sustain: 0.3, release: 0.8, shape: 'exponential' },
   modMatrix: [],
 };
@@ -139,8 +160,11 @@ const paramRanges: Record<string, Record<string, [number, number]>> = {
   delay: { time: [0, 1.5], feedback: [0, 0.9], mix: [0, 1] },
   distortion: { amount: [0, 100], character: [0, 1], mix: [0, 1] },
   bitcrusher: { bitDepth: [1, 16], crush: [1, 40], mix: [0, 1] },
+  reverb: { decay: [0.1, 10], size: [0, 1], mix: [0, 1] },
   master: { volume: [0, 1] },
   lfo1: { rate: [0.1, 20] },
+  lfo2: { rate: [0.1, 200] },
+  sampleHold: { rate: [0.5, 50] },
   modEnv: { attack: [0, 2], decay: [0, 2], sustain: [0, 1], release: [0, 3] },
 };
 
@@ -187,6 +211,9 @@ function deviateModule(currentModule: Record<string, any>, moduleName: string, i
   if (moduleName === 'lfo1' && result.shape) {
     result.shape = randomizeStringParam(result.shape, lfoShapes, intensity);
   }
+  if (moduleName === 'lfo2' && result.shape) {
+    result.shape = randomizeStringParam(result.shape, lfoShapes, intensity);
+  }
   return result;
 }
 
@@ -200,7 +227,7 @@ function generateRandomModMatrix(intensity: number, current?: ModRouting[]): Mod
 
   const routings: ModRouting[] = [];
   const numRoutings = Math.floor(Math.random() * 5) + 1;
-  const sources: ModSource[] = ['lfo1', 'env1'];
+  const sources: ModSource[] = ['lfo1', 'lfo2', 'env1', 'sampleHold'];
   for (let i = 0; i < numRoutings; i++) {
     const source = sources[Math.floor(Math.random() * sources.length)];
     const target = MOD_TARGETS[Math.floor(Math.random() * MOD_TARGETS.length)];
@@ -215,14 +242,27 @@ function generateRandomModMatrix(intensity: number, current?: ModRouting[]): Mod
   return routings;
 }
 
+function ensureReverbAndNewFields(patch: Partial<Patch>): Patch {
+  return {
+    ...defaultPatch,
+    ...patch,
+    reverb: patch.reverb || defaultPatch.reverb,
+    lfo2: patch.lfo2 || defaultPatch.lfo2,
+    sampleHold: patch.sampleHold || defaultPatch.sampleHold,
+  };
+}
+
 export const generateRandomPatch = (mode: DiceMode = 'chaotic', currentPatch?: Patch): Patch => {
   if (mode === 'percussive') {
     return generatePercussivePatch(currentPatch);
   }
+  if (mode === 'havoc') {
+    return generateHavocPatch(currentPatch);
+  }
 
   if (mode !== 'chaotic' && currentPatch) {
     const intensity = mode === 'conservative' ? 0.15 : 0.5;
-    return {
+    return ensureReverbAndNewFields({
       osc1: { ...currentPatch.osc1, ...deviateModule(currentPatch.osc1, 'osc1', intensity) },
       osc2: { ...currentPatch.osc2, ...deviateModule(currentPatch.osc2, 'osc2', intensity) },
       mixer: { ...currentPatch.mixer, ...deviateModule(currentPatch.mixer, 'mixer', intensity) },
@@ -232,15 +272,18 @@ export const generateRandomPatch = (mode: DiceMode = 'chaotic', currentPatch?: P
       delay: { ...currentPatch.delay, ...deviateModule(currentPatch.delay, 'delay', intensity) },
       distortion: { ...currentPatch.distortion, ...deviateModule(currentPatch.distortion, 'distortion', intensity) },
       bitcrusher: { ...currentPatch.bitcrusher, ...deviateModule(currentPatch.bitcrusher, 'bitcrusher', intensity) },
+      reverb: { ...(currentPatch.reverb || defaultPatch.reverb), ...deviateModule(currentPatch.reverb || defaultPatch.reverb, 'reverb', intensity) },
       master: currentPatch.master,
       lfo1: { ...currentPatch.lfo1, ...deviateModule(currentPatch.lfo1, 'lfo1', intensity) } as LFOParams,
+      lfo2: { ...(currentPatch.lfo2 || defaultPatch.lfo2), ...deviateModule(currentPatch.lfo2 || defaultPatch.lfo2, 'lfo2', intensity) } as LFOParams,
+      sampleHold: { ...(currentPatch.sampleHold || defaultPatch.sampleHold), ...deviateModule(currentPatch.sampleHold || defaultPatch.sampleHold, 'sampleHold', intensity) } as SampleHoldParams,
       modEnv: {
         ...currentPatch.modEnv || defaultPatch.modEnv,
         ...deviateModule(currentPatch.modEnv || defaultPatch.modEnv, 'modEnv', intensity),
         shape: (currentPatch.modEnv?.shape || 'exponential'),
       } as ModEnvParams,
       modMatrix: generateRandomModMatrix(intensity, currentPatch.modMatrix),
-    } as Patch;
+    } as Patch);
   }
 
   const randType = () => oscTypes[Math.floor(Math.random() * oscTypes.length)];
@@ -286,22 +329,34 @@ export const generateRandomPatch = (mode: DiceMode = 'chaotic', currentPatch?: P
     delay: {
       time: Math.random() * 1.5,
       feedback: Math.random() * 0.8,
-      mix: Math.random() > 0.5 ? Math.random() * 0.6 : 0,
+      mix: Math.random() > 0.4 ? Math.random() * 0.6 : 0,
     },
     distortion: {
-      amount: Math.random() > 0.6 ? Math.random() * 100 : 0,
+      amount: Math.random() > 0.4 ? Math.random() * 100 : 0,
       character: Math.random(),
-      mix: Math.random() > 0.6 ? Math.random() * 0.8 : 0,
+      mix: Math.random() > 0.4 ? Math.random() * 0.8 : 0,
     },
     bitcrusher: {
-      bitDepth: Math.random() > 0.7 ? Math.floor(Math.random() * 12) + 1 : 16,
-      crush: Math.random() > 0.7 ? Math.floor(Math.random() * 30) + 1 : 1,
-      mix: Math.random() > 0.7 ? Math.random() * 0.8 : 0,
+      bitDepth: Math.random() > 0.5 ? Math.floor(Math.random() * 12) + 1 : 16,
+      crush: Math.random() > 0.5 ? Math.floor(Math.random() * 30) + 1 : 1,
+      mix: Math.random() > 0.5 ? Math.random() * 0.8 : 0,
+    },
+    reverb: {
+      decay: 0.5 + Math.random() * 5,
+      size: Math.random(),
+      mix: Math.random() > 0.4 ? Math.random() * 0.6 : 0,
     },
     master: { volume: 0.8 },
     lfo1: {
       rate: 0.1 + Math.random() * 15,
       shape: lfoShapes[Math.floor(Math.random() * lfoShapes.length)],
+    },
+    lfo2: {
+      rate: Math.random() < 0.3 ? 20 + Math.random() * 80 : 0.5 + Math.random() * 15,
+      shape: lfoShapes[Math.floor(Math.random() * lfoShapes.length)],
+    },
+    sampleHold: {
+      rate: 1 + Math.random() * 20,
     },
     modEnv: {
       attack: isPercussive ? Math.random() * 0.05 : Math.random() * 1.5,
@@ -369,10 +424,22 @@ function generatePercussivePatch(currentPatch?: Patch): Patch {
       crush: Math.random() > 0.6 ? Math.floor(Math.random() * 20) + 1 : 1,
       mix: Math.random() > 0.6 ? Math.random() * 0.8 : 0,
     },
+    reverb: {
+      decay: 0.3 + Math.random() * 1.5,
+      size: Math.random() * 0.5,
+      mix: Math.random() < 0.4 ? Math.random() * 0.3 : 0,
+    },
     master: { volume: 0.8 },
     lfo1: {
       rate: 2 + Math.random() * 18,
       shape: lfoShapes[Math.floor(Math.random() * lfoShapes.length)],
+    },
+    lfo2: {
+      rate: 1 + Math.random() * 30,
+      shape: lfoShapes[Math.floor(Math.random() * lfoShapes.length)],
+    },
+    sampleHold: {
+      rate: 2 + Math.random() * 15,
     },
     modEnv: {
       attack: Math.random() * 0.01,
@@ -383,6 +450,113 @@ function generatePercussivePatch(currentPatch?: Patch): Patch {
     },
     modMatrix: generateRandomModMatrix(1),
   };
+}
+
+function generateHavocPatch(currentPatch?: Patch): Patch {
+  const aggressiveTypes = ['sawtooth', 'square'] as const;
+  const randAggressive = () => aggressiveTypes[Math.floor(Math.random() * aggressiveTypes.length)];
+  const envShapes: EnvShape[] = ['linear', 'exponential', 'logarithmic'];
+  const isDrone = Math.random() < 0.3;
+
+  const patch: Patch = {
+    osc1: {
+      type: Math.random() < 0.8 ? randAggressive() : oscTypes[Math.floor(Math.random() * oscTypes.length)],
+      frequency: 20 * Math.pow(2, Math.random() * 7),
+      detune: (Math.random() - 0.5) * 100,
+      octave: currentPatch?.osc1.octave ?? 0,
+    },
+    osc2: {
+      type: Math.random() < 0.8 ? randAggressive() : oscTypes[Math.floor(Math.random() * oscTypes.length)],
+      frequency: 20 * Math.pow(2, Math.random() * 7),
+      detune: (Math.random() - 0.5) * 100,
+      octave: currentPatch?.osc2.octave ?? 0,
+    },
+    mixer: {
+      osc1Level: 0.5 + Math.random() * 0.5,
+      osc2Level: 0.3 + Math.random() * 0.7,
+      noiseLevel: 0.1 + Math.random() * 0.6,
+    },
+    filter: {
+      type: filterTypes[Math.floor(Math.random() * filterTypes.length)],
+      cutoff: 50 * Math.pow(2, Math.random() * 8),
+      resonance: 10 + Math.random() * 10,
+      envAmount: (Math.random() - 0.5) * 2,
+    },
+    filterEnv: {
+      attack: isDrone ? 0.5 + Math.random() * 3 : Math.random() * 0.1,
+      decay: Math.random() * 2,
+      sustain: isDrone ? 0.3 + Math.random() * 0.7 : Math.random() * 0.3,
+      release: isDrone ? 2 + Math.random() * 3 : Math.random() * 1,
+    },
+    ampEnv: {
+      attack: isDrone ? 0.5 + Math.random() * 4 : Math.random() * 0.05,
+      decay: Math.random() * 2,
+      sustain: isDrone ? 0.4 + Math.random() * 0.6 : Math.random() * 0.3,
+      release: isDrone ? 2 + Math.random() * 3 : Math.random() * 1.5,
+    },
+    delay: {
+      time: Math.random() * 1.5,
+      feedback: 0.5 + Math.random() * 0.4,
+      mix: 0.3 + Math.random() * 0.5,
+    },
+    distortion: {
+      amount: 60 + Math.random() * 40,
+      character: 0.5 + Math.random() * 0.5,
+      mix: 0.5 + Math.random() * 0.5,
+    },
+    bitcrusher: {
+      bitDepth: Math.floor(2 + Math.random() * 5),
+      crush: Math.floor(1 + Math.random() * 20),
+      mix: 0.3 + Math.random() * 0.7,
+    },
+    reverb: {
+      decay: 2 + Math.random() * 8,
+      size: 0.4 + Math.random() * 0.6,
+      mix: 0.3 + Math.random() * 0.6,
+    },
+    master: { volume: 0.8 },
+    lfo1: {
+      rate: 5 + Math.random() * 15,
+      shape: lfoShapes[Math.floor(Math.random() * lfoShapes.length)],
+    },
+    lfo2: {
+      rate: 20 + Math.random() * 180,
+      shape: lfoShapes[Math.floor(Math.random() * lfoShapes.length)],
+    },
+    sampleHold: {
+      rate: 3 + Math.random() * 30,
+    },
+    modEnv: {
+      attack: isDrone ? Math.random() * 1 : Math.random() * 0.05,
+      decay: Math.random() * 2,
+      sustain: isDrone ? 0.3 + Math.random() * 0.5 : Math.random() * 0.2,
+      release: Math.random() * 3,
+      shape: envShapes[Math.floor(Math.random() * envShapes.length)],
+    },
+    modMatrix: [],
+  };
+
+  const havocRoutings: ModRouting[] = [];
+  const fmTarget = Math.random() < 0.5 ? 'osc1.frequency' : 'osc2.frequency';
+  havocRoutings.push({ source: 'lfo2', target: fmTarget, amount: 0.3 + Math.random() * 0.7 });
+  havocRoutings.push({ source: 'sampleHold', target: 'filter.cutoff', amount: (Math.random() - 0.3) * 1.4 });
+  havocRoutings.push({ source: 'lfo1', target: 'filter.cutoff', amount: 0.3 + Math.random() * 0.7 });
+
+  const extraTargets = MOD_TARGETS.filter(t => !havocRoutings.find(r => r.target === t.id));
+  const extraCount = Math.floor(Math.random() * 4);
+  const allSources: ModSource[] = ['lfo1', 'lfo2', 'env1', 'sampleHold'];
+  for (let i = 0; i < extraCount && extraTargets.length > 0; i++) {
+    const idx = Math.floor(Math.random() * extraTargets.length);
+    const target = extraTargets.splice(idx, 1)[0];
+    havocRoutings.push({
+      source: allSources[Math.floor(Math.random() * allSources.length)],
+      target: target.id,
+      amount: (Math.random() - 0.5) * 2 * 0.9,
+    });
+  }
+
+  patch.modMatrix = havocRoutings;
+  return patch;
 }
 
 interface SynthStore {
@@ -401,7 +575,7 @@ interface SynthStore {
 export const useSynthStore = create<SynthStore>((set, get) => ({
   patch: defaultPatch,
   diceMode: 'chaotic',
-  setPatch: (patch) => set({ patch }),
+  setPatch: (patch) => set({ patch: ensureReverbAndNewFields(patch) }),
   setParam: (module, param, value) => set((state) => ({
     patch: {
       ...state.patch,
@@ -446,6 +620,15 @@ export const useSynthStore = create<SynthStore>((set, get) => ({
           ...deviateModule(patch.lfo1, 'lfo1', intensity),
           shape: randomizeStringParam(patch.lfo1.shape, lfoShapes, intensity),
         } as LFOParams,
+        lfo2: {
+          ...(patch.lfo2 || defaultPatch.lfo2),
+          ...deviateModule(patch.lfo2 || defaultPatch.lfo2, 'lfo2', intensity),
+          shape: randomizeStringParam((patch.lfo2 || defaultPatch.lfo2).shape, lfoShapes, intensity),
+        } as LFOParams,
+        sampleHold: {
+          ...(patch.sampleHold || defaultPatch.sampleHold),
+          ...deviateModule(patch.sampleHold || defaultPatch.sampleHold, 'sampleHold', intensity),
+        } as SampleHoldParams,
         modEnv: {
           ...(patch.modEnv || defaultPatch.modEnv),
           ...deviateModule(patch.modEnv || defaultPatch.modEnv, 'modEnv', intensity),
