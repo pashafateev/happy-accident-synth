@@ -19,12 +19,14 @@ const DICE_LABELS: Record<DiceMode, string> = {
   conservative: 'SAFE',
   moderate: 'MOD',
   chaotic: 'CHAOS',
+  percussive: 'PERC',
 };
 
 const DICE_COLORS: Record<DiceMode, string> = {
   conservative: 'text-green-400 border-green-400/50',
   moderate: 'text-yellow-400 border-yellow-400/50',
   chaotic: 'text-red-400 border-red-400/50',
+  percussive: 'text-fuchsia-400 border-fuchsia-400/50',
 };
 
 export default function Synth() {
@@ -252,7 +254,7 @@ export default function Synth() {
   };
 
   const cycleDiceMode = () => {
-    const modes: DiceMode[] = ['conservative', 'moderate', 'chaotic'];
+    const modes: DiceMode[] = ['conservative', 'moderate', 'chaotic', 'percussive'];
     const idx = modes.indexOf(diceMode);
     setDiceMode(modes[(idx + 1) % modes.length]);
   };

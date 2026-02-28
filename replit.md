@@ -77,7 +77,7 @@ Patch {
 ## Effects Details
 - **Distortion character**: 0=Saturation (tanh), 0.5=Heavy (fold+power), 1.0=Obliterate (wavefolding + sine)
 - **Bitcrusher**: ScriptProcessorNode with `(2048, 2, 2)` — stereo channels; `_bitDepthValue` and `_sampleRateReduction` are instance properties
-- **Dice modes**: Conservative (±15%), Moderate (±50%), Chaotic (full random)
+- **Dice modes**: SAFE (conservative, ±15% deviation), MOD (moderate, ±50%), CHAOS (full random with percussive/pad coin flip), PERC (always short/punchy — tight envelopes, capped delay, lowpass bias)
 - **Master volume**: Fixed at 0.8 in all randomize modes; octave excluded from randomization
 
 ## Phase Status

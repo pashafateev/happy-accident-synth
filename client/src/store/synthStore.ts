@@ -111,7 +111,7 @@ export interface Patch {
   modMatrix: ModRouting[];
 }
 
-export type DiceMode = 'conservative' | 'moderate' | 'chaotic';
+export type DiceMode = 'conservative' | 'moderate' | 'chaotic' | 'percussive';
 
 export const defaultPatch: Patch = {
   osc1: { type: 'sawtooth', frequency: 440, detune: 0, octave: 0 },
@@ -216,6 +216,10 @@ function generateRandomModMatrix(intensity: number, current?: ModRouting[]): Mod
 }
 
 export const generateRandomPatch = (mode: DiceMode = 'chaotic', currentPatch?: Patch): Patch => {
+  if (mode === 'percussive') {
+    return generatePercussivePatch(currentPatch);
+  }
+
   if (mode !== 'chaotic' && currentPatch) {
     const intensity = mode === 'conservative' ? 0.15 : 0.5;
     return {
@@ -309,6 +313,77 @@ export const generateRandomPatch = (mode: DiceMode = 'chaotic', currentPatch?: P
     modMatrix: generateRandomModMatrix(1),
   };
 };
+
+function generatePercussivePatch(currentPatch?: Patch): Patch {
+  const randType = () => oscTypes[Math.floor(Math.random() * oscTypes.length)];
+  const envShapes: EnvShape[] = ['linear', 'exponential', 'logarithmic'];
+
+  return {
+    osc1: {
+      type: randType(),
+      frequency: 30 + Math.random() * 770,
+      detune: (Math.random() - 0.5) * 30,
+      octave: currentPatch?.osc1.octave ?? 0,
+    },
+    osc2: {
+      type: randType(),
+      frequency: 30 + Math.random() * 770,
+      detune: (Math.random() - 0.5) * 30,
+      octave: currentPatch?.osc2.octave ?? 0,
+    },
+    mixer: {
+      osc1Level: 0.3 + Math.random() * 0.7,
+      osc2Level: Math.random() * 0.8,
+      noiseLevel: Math.random() * 0.7,
+    },
+    filter: {
+      type: Math.random() < 0.7 ? 'lowpass' : filterTypes[Math.floor(Math.random() * filterTypes.length)],
+      cutoff: 500 + Math.random() * 7500,
+      resonance: Math.random() * 12,
+      envAmount: Math.random() * 0.8 + 0.1,
+    },
+    filterEnv: {
+      attack: Math.random() * 0.02,
+      decay: 0.05 + Math.random() * 0.45,
+      sustain: Math.random() * 0.1,
+      release: 0.05 + Math.random() * 0.35,
+    },
+    ampEnv: {
+      attack: Math.random() * 0.01,
+      decay: 0.02 + Math.random() * 0.38,
+      sustain: 0,
+      release: 0.01 + Math.random() * 0.29,
+    },
+    delay: {
+      time: 0.05 + Math.random() * 0.4,
+      feedback: Math.random() * 0.4,
+      mix: Math.random() < 0.6 ? Math.random() * 0.3 : 0,
+    },
+    distortion: {
+      amount: Math.random() > 0.5 ? Math.random() * 100 : 0,
+      character: Math.random(),
+      mix: Math.random() > 0.5 ? Math.random() * 0.8 : 0,
+    },
+    bitcrusher: {
+      bitDepth: Math.random() > 0.6 ? Math.floor(Math.random() * 12) + 1 : 16,
+      crush: Math.random() > 0.6 ? Math.floor(Math.random() * 20) + 1 : 1,
+      mix: Math.random() > 0.6 ? Math.random() * 0.8 : 0,
+    },
+    master: { volume: 0.8 },
+    lfo1: {
+      rate: 2 + Math.random() * 18,
+      shape: lfoShapes[Math.floor(Math.random() * lfoShapes.length)],
+    },
+    modEnv: {
+      attack: Math.random() * 0.01,
+      decay: 0.05 + Math.random() * 0.25,
+      sustain: 0,
+      release: 0.05 + Math.random() * 0.25,
+      shape: envShapes[Math.floor(Math.random() * envShapes.length)],
+    },
+    modMatrix: generateRandomModMatrix(1),
+  };
+}
 
 interface SynthStore {
   patch: Patch;
