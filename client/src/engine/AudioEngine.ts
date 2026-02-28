@@ -78,6 +78,8 @@ export class AudioEngine {
   noiseGain: GainNode | null = null;
   
   filter: BiquadFilterNode | null = null;
+  effectsInput: GainNode | null = null;
+  filterType: BiquadFilterType = 'lowpass';
   
   distortion: WaveShaperNode | null = null;
   distortionDry: GainNode | null = null;
@@ -127,17 +129,14 @@ export class AudioEngine {
     this.mediaDestination = this.ctx.createMediaStreamDestination();
     this.masterGain.connect(this.mediaDestination);
     
-    this.filter = this.ctx.createBiquadFilter();
-    this.ampEnv = this.ctx.createGain();
-    this.ampEnv.gain.value = 0;
+    this.effectsInput = this.ctx.createGain();
+    this.effectsInput.gain.value = 1;
     
-    // Distortion
     this.distortion = this.ctx.createWaveShaper();
     this.distortion.oversample = '4x';
     this.distortionDry = this.ctx.createGain();
     this.distortionWet = this.ctx.createGain();
     
-    // Bitcrusher (ScriptProcessor)
     this.bitcrusherNode = this.ctx.createScriptProcessor(2048, 2, 2);
     this._bitDepthValue = 16;
     this._sampleRateReduction = 1;
@@ -167,19 +166,13 @@ export class AudioEngine {
     this.bitcrusherDry = this.ctx.createGain();
     this.bitcrusherWet = this.ctx.createGain();
     
-    // Delay
     this.delay = this.ctx.createDelay(2.0);
     this.delayFeedback = this.ctx.createGain();
     this.delayMix = this.ctx.createGain();
     this.dryMix = this.ctx.createGain();
     
-    // Signal chain:
-    // Filter -> AmpEnv -> Distortion(dry/wet) -> Bitcrusher(dry/wet) -> Delay(dry/wet) -> Master
-    this.filter.connect(this.ampEnv);
-    
-    // AmpEnv -> Distortion mix
-    this.ampEnv.connect(this.distortionDry);
-    this.ampEnv.connect(this.distortion);
+    this.effectsInput.connect(this.distortionDry);
+    this.effectsInput.connect(this.distortion);
     this.distortion.connect(this.distortionWet);
     
     // Merge distortion -> bitcrusher mix
@@ -406,63 +399,112 @@ export class AudioEngine {
     });
   }
   
+  private smoothParam(param: AudioParam, value: number, timeConstant: number = 0.01) {
+    if (!this.ctx) return;
+    param.setTargetAtTime(value, this.ctx.currentTime, timeConstant);
+  }
+
   updatePatch(patch: Patch) {
     this.currentPatch = patch;
     if (!this.ctx) return;
+    const now = this.ctx.currentTime;
     
-    this.masterGain!.gain.value = patch.master.volume;
+    this.smoothParam(this.masterGain!.gain, patch.master.volume);
     
+    this.filterType = patch.filter.type;
     if (this.filter) {
       this.filter.type = patch.filter.type;
       if (!this.isPlaying) {
-        this.filter.frequency.value = patch.filter.cutoff;
-        this.filter.Q.value = patch.filter.resonance;
+        this.smoothParam(this.filter.frequency, patch.filter.cutoff);
+        this.smoothParam(this.filter.Q, patch.filter.resonance);
       }
     }
     
-    // Distortion
     if (this.distortion && this.distortionDry && this.distortionWet) {
       this.distortion.curve = makeDistortionCurve(patch.distortion.amount, patch.distortion.character ?? 0);
-      this.distortionWet.gain.value = patch.distortion.mix;
-      this.distortionDry.gain.value = 1.0 - patch.distortion.mix;
+      this.smoothParam(this.distortionWet.gain, patch.distortion.mix);
+      this.smoothParam(this.distortionDry.gain, 1.0 - patch.distortion.mix);
     }
     
-    // Bitcrusher
     if (this.bitcrusherDry && this.bitcrusherWet) {
       this._bitDepthValue = patch.bitcrusher.bitDepth;
       this._sampleRateReduction = patch.bitcrusher.crush ?? 1;
-      this.bitcrusherWet.gain.value = patch.bitcrusher.mix;
-      this.bitcrusherDry.gain.value = 1.0 - patch.bitcrusher.mix;
+      this.smoothParam(this.bitcrusherWet.gain, patch.bitcrusher.mix);
+      this.smoothParam(this.bitcrusherDry.gain, 1.0 - patch.bitcrusher.mix);
     }
     
     if (this.delay && this.delayFeedback && this.delayMix && this.dryMix) {
-      this.delay.delayTime.value = patch.delay.time;
-      this.delayFeedback.gain.value = patch.delay.feedback;
-      this.delayMix.gain.value = patch.delay.mix;
-      this.dryMix.gain.value = 1.0 - patch.delay.mix * 0.5;
+      this.smoothParam(this.delay.delayTime, patch.delay.time, 0.05);
+      this.smoothParam(this.delayFeedback.gain, patch.delay.feedback);
+      this.smoothParam(this.delayMix.gain, patch.delay.mix);
+      this.smoothParam(this.dryMix.gain, 1.0 - patch.delay.mix * 0.5);
     }
     
     if (this.isPlaying) {
       if (this.osc1) {
         this.osc1.type = patch.osc1.type;
-        this.osc1.frequency.setTargetAtTime(patch.osc1.frequency * Math.pow(2, patch.osc1.octave), this.ctx.currentTime, 0.05);
-        this.osc1.detune.value = patch.osc1.detune;
+        this.osc1.frequency.setTargetAtTime(patch.osc1.frequency * Math.pow(2, patch.osc1.octave), now, 0.05);
+        this.smoothParam(this.osc1.detune, patch.osc1.detune);
       }
       if (this.osc2) {
         this.osc2.type = patch.osc2.type;
-        this.osc2.frequency.setTargetAtTime(patch.osc2.frequency * Math.pow(2, patch.osc2.octave), this.ctx.currentTime, 0.05);
-        this.osc2.detune.value = patch.osc2.detune;
+        this.osc2.frequency.setTargetAtTime(patch.osc2.frequency * Math.pow(2, patch.osc2.octave), now, 0.05);
+        this.smoothParam(this.osc2.detune, patch.osc2.detune);
       }
-      if (this.osc1Gain) this.osc1Gain.gain.value = patch.mixer.osc1Level;
-      if (this.osc2Gain) this.osc2Gain.gain.value = patch.mixer.osc2Level;
-      if (this.noiseGain) this.noiseGain.gain.value = patch.mixer.noiseLevel;
+      if (this.osc1Gain) this.smoothParam(this.osc1Gain.gain, patch.mixer.osc1Level);
+      if (this.osc2Gain) this.smoothParam(this.osc2Gain.gain, patch.mixer.osc2Level);
+      if (this.noiseGain) this.smoothParam(this.noiseGain.gain, patch.mixer.noiseLevel);
     }
 
-    // LFO params
     if (this.lfoOsc) {
       this.lfoOsc.type = patch.lfo1?.shape ?? 'sine';
-      this.lfoOsc.frequency.value = patch.lfo1?.rate ?? 2;
+      this.smoothParam(this.lfoOsc.frequency, patch.lfo1?.rate ?? 2);
     }
+  }
+
+  private readonly CLICK_GUARD = 0.003;
+
+  private killOldVoice() {
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    const fade = this.CLICK_GUARD;
+
+    const oldAmpEnv = this.ampEnv;
+    const oldFilter = this.filter;
+    const oldOsc1 = this.osc1;
+    const oldOsc2 = this.osc2;
+    const oldNoise = this.noise;
+    const oldOsc1Gain = this.osc1Gain;
+    const oldOsc2Gain = this.osc2Gain;
+    const oldNoiseGain = this.noiseGain;
+
+    if (oldAmpEnv) {
+      oldAmpEnv.gain.cancelScheduledValues(now);
+      oldAmpEnv.gain.setValueAtTime(oldAmpEnv.gain.value, now);
+      oldAmpEnv.gain.linearRampToValueAtTime(0, now + fade);
+    }
+
+    const stopTime = now + fade + 0.01;
+    if (oldOsc1) try { oldOsc1.stop(stopTime); } catch {}
+    if (oldOsc2) try { oldOsc2.stop(stopTime); } catch {}
+    if (oldNoise) try { oldNoise.stop(stopTime); } catch {}
+
+    setTimeout(() => {
+      if (oldAmpEnv) try { oldAmpEnv.disconnect(); } catch {}
+      if (oldFilter) try { oldFilter.disconnect(); } catch {}
+      if (oldOsc1Gain) try { oldOsc1Gain.disconnect(); } catch {}
+      if (oldOsc2Gain) try { oldOsc2Gain.disconnect(); } catch {}
+      if (oldNoiseGain) try { oldNoiseGain.disconnect(); } catch {}
+    }, (fade + 0.05) * 1000);
+
+    this.ampEnv = null;
+    this.filter = null;
+    this.osc1 = null;
+    this.osc2 = null;
+    this.noise = null;
+    this.osc1Gain = null;
+    this.osc2Gain = null;
+    this.noiseGain = null;
   }
 
   noteOn(baseFreq?: number) {
@@ -471,8 +513,11 @@ export class AudioEngine {
     
     const p = this.currentPatch;
     const now = this.ctx.currentTime;
-    
-    this.noteOff();
+
+    if (this.isPlaying) {
+      this.killOldVoice();
+    }
+
     this.isPlaying = true;
     this.noteOnTime = now;
     
@@ -504,74 +549,107 @@ export class AudioEngine {
     this.osc2Gain = this.ctx.createGain();
     this.noiseGain = this.ctx.createGain();
     
-    this.osc1Gain.gain.value = p.mixer.osc1Level;
-    this.osc2Gain.gain.value = p.mixer.osc2Level;
-    this.noiseGain.gain.value = p.mixer.noiseLevel;
+    this.osc1Gain.gain.setValueAtTime(0, now);
+    this.osc2Gain.gain.setValueAtTime(0, now);
+    this.noiseGain.gain.setValueAtTime(0, now);
+    this.osc1Gain.gain.linearRampToValueAtTime(p.mixer.osc1Level, now + this.CLICK_GUARD);
+    this.osc2Gain.gain.linearRampToValueAtTime(p.mixer.osc2Level, now + this.CLICK_GUARD);
+    this.noiseGain.gain.linearRampToValueAtTime(p.mixer.noiseLevel, now + this.CLICK_GUARD);
     
     this.osc1.connect(this.osc1Gain);
     this.osc2.connect(this.osc2Gain);
     this.noise.connect(this.noiseGain);
     
-    this.osc1Gain.connect(this.filter!);
-    this.osc2Gain.connect(this.filter!);
-    this.noiseGain.connect(this.filter!);
+    this.filter = this.ctx.createBiquadFilter();
+    this.filter.type = this.filterType;
+    this.ampEnv = this.ctx.createGain();
+    this.ampEnv.gain.setValueAtTime(0, now);
+
+    this.osc1Gain.connect(this.filter);
+    this.osc2Gain.connect(this.filter);
+    this.noiseGain.connect(this.filter);
+    this.filter.connect(this.ampEnv);
+    this.ampEnv.connect(this.effectsInput!);
     
-    // Filter Env
     this.filter!.Q.value = p.filter.resonance;
     const baseCutoff = p.filter.cutoff;
     const envMod = p.filter.envAmount * 10000;
+    const filterAttack = Math.max(this.CLICK_GUARD, p.filterEnv.attack);
     
     this.filter!.frequency.cancelScheduledValues(now);
     this.filter!.frequency.setValueAtTime(baseCutoff, now);
     this.filter!.frequency.linearRampToValueAtTime(
       Math.max(20, Math.min(20000, baseCutoff + envMod)), 
-      now + p.filterEnv.attack
+      now + filterAttack
     );
     this.filter!.frequency.linearRampToValueAtTime(
       Math.max(20, Math.min(20000, baseCutoff + envMod * p.filterEnv.sustain)), 
-      now + p.filterEnv.attack + p.filterEnv.decay
+      now + filterAttack + p.filterEnv.decay
     );
     
-    // Amp Env
-    this.ampEnv!.gain.cancelScheduledValues(now);
-    this.ampEnv!.gain.setValueAtTime(0, now);
-    this.ampEnv!.gain.linearRampToValueAtTime(1, now + p.ampEnv.attack);
-    this.ampEnv!.gain.linearRampToValueAtTime(p.ampEnv.sustain, now + p.ampEnv.attack + p.ampEnv.decay);
+    const ampAttack = Math.max(this.CLICK_GUARD, p.ampEnv.attack);
+    this.ampEnv.gain.setValueAtTime(0, now);
+    this.ampEnv.gain.linearRampToValueAtTime(1, now + ampAttack);
+    this.ampEnv.gain.linearRampToValueAtTime(p.ampEnv.sustain, now + ampAttack + p.ampEnv.decay);
     
-    this.osc1.start();
-    this.osc2.start();
-    this.noise.start();
+    this.osc1.start(now);
+    this.osc2.start(now);
+    this.noise.start(now);
   }
   
   noteOff() {
     if (!this.ctx || !this.isPlaying) return;
     const now = this.ctx.currentTime;
     const p = this.currentPatch;
+    const release = Math.max(this.CLICK_GUARD, p.ampEnv.release);
+    const filterRelease = Math.max(this.CLICK_GUARD, p.filterEnv.release);
     
     this.isPlaying = false;
     
-    const currentCutoff = this.filter!.frequency.value;
-    this.filter!.frequency.cancelScheduledValues(now);
-    this.filter!.frequency.setValueAtTime(currentCutoff, now);
-    this.filter!.frequency.linearRampToValueAtTime(p.filter.cutoff, now + p.filterEnv.release);
+    if (this.filter) {
+      const currentCutoff = this.filter.frequency.value;
+      this.filter.frequency.cancelScheduledValues(now);
+      this.filter.frequency.setValueAtTime(currentCutoff, now);
+      this.filter.frequency.linearRampToValueAtTime(p.filter.cutoff, now + filterRelease);
+    }
     
-    const currentGain = this.ampEnv!.gain.value;
-    this.ampEnv!.gain.cancelScheduledValues(now);
-    this.ampEnv!.gain.setValueAtTime(currentGain, now);
-    this.ampEnv!.gain.linearRampToValueAtTime(0, now + p.ampEnv.release);
+    if (this.ampEnv) {
+      const currentGain = this.ampEnv.gain.value;
+      this.ampEnv.gain.cancelScheduledValues(now);
+      this.ampEnv.gain.setValueAtTime(currentGain, now);
+      this.ampEnv.gain.linearRampToValueAtTime(0, now + release);
+    }
     
-    if (this.osc1) {
-      this.osc1.stop(now + p.ampEnv.release);
-      this.osc1 = null;
-    }
-    if (this.osc2) {
-      this.osc2.stop(now + p.ampEnv.release);
-      this.osc2 = null;
-    }
-    if (this.noise) {
-      this.noise.stop(now + p.ampEnv.release);
-      this.noise = null;
-    }
+    const stopTime = now + release + 0.01;
+    const oldOsc1 = this.osc1;
+    const oldOsc2 = this.osc2;
+    const oldNoise = this.noise;
+    const oldOsc1Gain = this.osc1Gain;
+    const oldOsc2Gain = this.osc2Gain;
+    const oldNoiseGain = this.noiseGain;
+    const oldAmpEnv = this.ampEnv;
+    const oldFilter = this.filter;
+
+    if (oldOsc1) try { oldOsc1.stop(stopTime); } catch {}
+    if (oldOsc2) try { oldOsc2.stop(stopTime); } catch {}
+    if (oldNoise) try { oldNoise.stop(stopTime); } catch {}
+
+    this.osc1 = null;
+    this.osc2 = null;
+    this.noise = null;
+    this.osc1Gain = null;
+    this.osc2Gain = null;
+    this.noiseGain = null;
+    this.ampEnv = null;
+    this.filter = null;
+
+    setTimeout(() => {
+      if (oldAmpEnv) try { oldAmpEnv.disconnect(); } catch {}
+      if (oldFilter) try { oldFilter.disconnect(); } catch {}
+      if (oldOsc1Gain) try { oldOsc1Gain.disconnect(); } catch {}
+      if (oldOsc2Gain) try { oldOsc2Gain.disconnect(); } catch {}
+      if (oldNoiseGain) try { oldNoiseGain.disconnect(); } catch {}
+    }, (release + 0.05) * 1000);
   }
   
   midiNoteToFreq(note: number): number {

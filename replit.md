@@ -15,11 +15,14 @@ A web-based synthesizer that generates creative sounds with randomized parameter
 
 ### Signal Chain
 ```
-[OSC 1] ──┐
-           ├──► [MIXER] ──► [FILTER] ──► [AMP ENV] ──► [DISTORTION] ──► [BITCRUSHER] ──► [DELAY] ──► [MASTER OUT]
-[OSC 2] ──┘                                                                                              │
-[NOISE] ──┘                                                                                         [RECORDER]
+[OSC 1] ──┐                    ┌─ per-voice ──────────────────────┐   ┌─ persistent effects ────────────────────────────────────┐
+           ├──► [MIXER GAINS] ──► [FILTER] ──► [AMP ENV] ──► [EFFECTS INPUT] ──► [DISTORTION] ──► [BITCRUSHER] ──► [DELAY] ──► [MASTER]
+[OSC 2] ──┘                    └──────────────────────────────────┘   └─────────────────────────────────────────────────────────┘   │
+[NOISE] ──┘                                                                                                                  [RECORDER]
 ```
+- Per-voice nodes (filter, ampEnv, osc gains) are created on each noteOn and cleaned up after release
+- 3ms click guard on all envelope attack/release to prevent DC step discontinuities
+- Retrigger: old voice fades out independently via its own ampEnv while new voice starts fresh
 
 ### Modulation System
 - **LFO 1**: Persistent OscillatorNode (sine/triangle/square/sawtooth), sampled via AnalyserNode (fftSize=32)
