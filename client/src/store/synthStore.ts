@@ -51,6 +51,11 @@ export interface ReverbParams {
   mix: number;
 }
 
+export interface PitchEnvParams {
+  amount: number;
+  decay: number;
+}
+
 export interface MasterParams {
   volume: number;
 }
@@ -125,6 +130,7 @@ export interface Patch {
   lfo1: LFOParams;
   lfo2: LFOParams;
   sampleHold: SampleHoldParams;
+  pitchEnv: PitchEnvParams;
   modEnv: ModEnvParams;
   modMatrix: ModRouting[];
 }
@@ -146,6 +152,7 @@ export const defaultPatch: Patch = {
   lfo1: { rate: 2, shape: 'sine' },
   lfo2: { rate: 5, shape: 'sine' },
   sampleHold: { rate: 4 },
+  pitchEnv: { amount: 0, decay: 0.05 },
   modEnv: { attack: 0.01, decay: 0.4, sustain: 0.3, release: 0.8, shape: 'exponential' },
   modMatrix: [],
 };
@@ -165,6 +172,7 @@ const paramRanges: Record<string, Record<string, [number, number]>> = {
   lfo1: { rate: [0.1, 20] },
   lfo2: { rate: [0.1, 200] },
   sampleHold: { rate: [0.5, 50] },
+  pitchEnv: { amount: [0, 8], decay: [0.001, 0.5] },
   modEnv: { attack: [0, 2], decay: [0, 2], sustain: [0, 1], release: [0, 3] },
 };
 
@@ -249,6 +257,7 @@ function ensureReverbAndNewFields(patch: Partial<Patch>): Patch {
     reverb: patch.reverb || defaultPatch.reverb,
     lfo2: patch.lfo2 || defaultPatch.lfo2,
     sampleHold: patch.sampleHold || defaultPatch.sampleHold,
+    pitchEnv: patch.pitchEnv || defaultPatch.pitchEnv,
   };
 }
 
@@ -277,6 +286,7 @@ export const generateRandomPatch = (mode: DiceMode = 'chaotic', currentPatch?: P
       lfo1: { ...currentPatch.lfo1, ...deviateModule(currentPatch.lfo1, 'lfo1', intensity) } as LFOParams,
       lfo2: { ...(currentPatch.lfo2 || defaultPatch.lfo2), ...deviateModule(currentPatch.lfo2 || defaultPatch.lfo2, 'lfo2', intensity) } as LFOParams,
       sampleHold: { ...(currentPatch.sampleHold || defaultPatch.sampleHold), ...deviateModule(currentPatch.sampleHold || defaultPatch.sampleHold, 'sampleHold', intensity) } as SampleHoldParams,
+      pitchEnv: { ...(currentPatch.pitchEnv || defaultPatch.pitchEnv), ...deviateModule(currentPatch.pitchEnv || defaultPatch.pitchEnv, 'pitchEnv', intensity) } as PitchEnvParams,
       modEnv: {
         ...currentPatch.modEnv || defaultPatch.modEnv,
         ...deviateModule(currentPatch.modEnv || defaultPatch.modEnv, 'modEnv', intensity),
@@ -358,6 +368,7 @@ export const generateRandomPatch = (mode: DiceMode = 'chaotic', currentPatch?: P
     sampleHold: {
       rate: 1 + Math.random() * 20,
     },
+    pitchEnv: { amount: 0, decay: 0.05 },
     modEnv: {
       attack: isPercussive ? Math.random() * 0.05 : Math.random() * 1.5,
       decay: Math.random() * 2,
@@ -369,78 +380,28 @@ export const generateRandomPatch = (mode: DiceMode = 'chaotic', currentPatch?: P
   };
 };
 
-function generatePercussivePatch(currentPatch?: Patch): Patch {
-  const randType = () => oscTypes[Math.floor(Math.random() * oscTypes.length)];
-  const envShapes: EnvShape[] = ['linear', 'exponential', 'logarithmic'];
+type DrumType = 'kick' | 'snare' | 'hihat' | 'clap' | 'tom' | 'abstract';
 
-  return {
-    osc1: {
-      type: randType(),
-      frequency: 30 + Math.random() * 770,
-      detune: (Math.random() - 0.5) * 30,
-      octave: currentPatch?.osc1.octave ?? 0,
-    },
-    osc2: {
-      type: randType(),
-      frequency: 30 + Math.random() * 770,
-      detune: (Math.random() - 0.5) * 30,
-      octave: currentPatch?.osc2.octave ?? 0,
-    },
-    mixer: {
-      osc1Level: 0.3 + Math.random() * 0.7,
-      osc2Level: Math.random() * 0.8,
-      noiseLevel: Math.random() * 0.7,
-    },
-    filter: {
-      type: Math.random() < 0.7 ? 'lowpass' : filterTypes[Math.floor(Math.random() * filterTypes.length)],
-      cutoff: 500 + Math.random() * 7500,
-      resonance: Math.random() * 12,
-      envAmount: Math.random() * 0.8 + 0.1,
-    },
-    filterEnv: {
-      attack: Math.random() * 0.02,
-      decay: 0.05 + Math.random() * 0.45,
-      sustain: Math.random() * 0.1,
-      release: 0.05 + Math.random() * 0.35,
-    },
-    ampEnv: {
-      attack: Math.random() * 0.01,
-      decay: 0.02 + Math.random() * 0.38,
-      sustain: 0,
-      release: 0.01 + Math.random() * 0.29,
-    },
-    delay: {
-      time: 0.05 + Math.random() * 0.4,
-      feedback: Math.random() * 0.4,
-      mix: Math.random() < 0.6 ? Math.random() * 0.3 : 0,
-    },
-    distortion: {
-      amount: Math.random() > 0.5 ? Math.random() * 100 : 0,
-      character: Math.random(),
-      mix: Math.random() > 0.5 ? Math.random() * 0.8 : 0,
-    },
-    bitcrusher: {
-      bitDepth: Math.random() > 0.6 ? Math.floor(Math.random() * 12) + 1 : 16,
-      crush: Math.random() > 0.6 ? Math.floor(Math.random() * 20) + 1 : 1,
-      mix: Math.random() > 0.6 ? Math.random() * 0.8 : 0,
-    },
-    reverb: {
-      decay: 0.3 + Math.random() * 1.5,
-      size: Math.random() * 0.5,
-      mix: Math.random() < 0.4 ? Math.random() * 0.3 : 0,
-    },
+function pickDrumType(): DrumType {
+  const r = Math.random();
+  if (r < 0.25) return 'kick';
+  if (r < 0.45) return 'snare';
+  if (r < 0.60) return 'hihat';
+  if (r < 0.70) return 'clap';
+  if (r < 0.85) return 'tom';
+  return 'abstract';
+}
+
+function generatePercussivePatch(currentPatch?: Patch): Patch {
+  const envShapes: EnvShape[] = ['linear', 'exponential', 'logarithmic'];
+  const drumType = pickDrumType();
+
+  const basePatch: Patch = {
+    ...defaultPatch,
     master: { volume: 0.8 },
-    lfo1: {
-      rate: 2 + Math.random() * 18,
-      shape: lfoShapes[Math.floor(Math.random() * lfoShapes.length)],
-    },
-    lfo2: {
-      rate: 1 + Math.random() * 30,
-      shape: lfoShapes[Math.floor(Math.random() * lfoShapes.length)],
-    },
-    sampleHold: {
-      rate: 2 + Math.random() * 15,
-    },
+    lfo1: { rate: 2 + Math.random() * 18, shape: lfoShapes[Math.floor(Math.random() * lfoShapes.length)] },
+    lfo2: { rate: 1 + Math.random() * 30, shape: lfoShapes[Math.floor(Math.random() * lfoShapes.length)] },
+    sampleHold: { rate: 2 + Math.random() * 15 },
     modEnv: {
       attack: Math.random() * 0.01,
       decay: 0.05 + Math.random() * 0.25,
@@ -448,8 +409,118 @@ function generatePercussivePatch(currentPatch?: Patch): Patch {
       release: 0.05 + Math.random() * 0.25,
       shape: envShapes[Math.floor(Math.random() * envShapes.length)],
     },
-    modMatrix: generateRandomModMatrix(1),
+    modMatrix: generateRandomModMatrix(0.3),
   };
+
+  switch (drumType) {
+    case 'kick': {
+      const baseFreq = 40 + Math.random() * 40;
+      return {
+        ...basePatch,
+        osc1: { type: Math.random() < 0.8 ? 'sine' : 'triangle', frequency: baseFreq, detune: 0, octave: currentPatch?.osc1.octave ?? 0 },
+        osc2: { type: 'sine', frequency: baseFreq * (0.9 + Math.random() * 0.2), detune: 0, octave: currentPatch?.osc2.octave ?? 0 },
+        mixer: { osc1Level: 0.8 + Math.random() * 0.2, osc2Level: Math.random() * 0.3, noiseLevel: Math.random() * 0.15 },
+        filter: { type: 'lowpass', cutoff: 200 + Math.random() * 600, resonance: Math.random() * 5, envAmount: 0.3 + Math.random() * 0.5 },
+        filterEnv: { attack: 0, decay: 0.05 + Math.random() * 0.15, sustain: 0, release: 0.05 + Math.random() * 0.1 },
+        ampEnv: { attack: 0, decay: 0.1 + Math.random() * 0.2, sustain: 0, release: 0.02 + Math.random() * 0.08 },
+        pitchEnv: { amount: 3 + Math.random() * 5, decay: 0.02 + Math.random() * 0.04 },
+        distortion: { amount: Math.random() < 0.5 ? 10 + Math.random() * 40 : 0, character: Math.random() * 0.4, mix: Math.random() < 0.5 ? 0.2 + Math.random() * 0.4 : 0 },
+        bitcrusher: { bitDepth: 16, crush: 1, mix: 0 },
+        delay: { time: 0, feedback: 0, mix: 0 },
+        reverb: { decay: 0.3 + Math.random() * 0.5, size: Math.random() * 0.2, mix: Math.random() < 0.3 ? Math.random() * 0.15 : 0 },
+      };
+    }
+
+    case 'snare': {
+      const bodyFreq = 100 + Math.random() * 150;
+      const bodyType = Math.random() < 0.6 ? 'triangle' as const : 'square' as const;
+      return {
+        ...basePatch,
+        osc1: { type: bodyType, frequency: bodyFreq, detune: 0, octave: currentPatch?.osc1.octave ?? 0 },
+        osc2: { type: 'triangle', frequency: bodyFreq * (1.5 + Math.random()), detune: (Math.random() - 0.5) * 20, octave: currentPatch?.osc2.octave ?? 0 },
+        mixer: { osc1Level: 0.4 + Math.random() * 0.3, osc2Level: 0.1 + Math.random() * 0.2, noiseLevel: 0.5 + Math.random() * 0.5 },
+        filter: { type: Math.random() < 0.5 ? 'bandpass' : 'highpass', cutoff: 1000 + Math.random() * 4000, resonance: Math.random() * 8, envAmount: 0.2 + Math.random() * 0.5 },
+        filterEnv: { attack: 0, decay: 0.05 + Math.random() * 0.1, sustain: 0, release: 0.03 + Math.random() * 0.1 },
+        ampEnv: { attack: 0, decay: 0.05 + Math.random() * 0.15, sustain: 0, release: 0.02 + Math.random() * 0.08 },
+        pitchEnv: { amount: 1 + Math.random() * 2, decay: 0.01 + Math.random() * 0.03 },
+        distortion: { amount: Math.random() < 0.4 ? 10 + Math.random() * 30 : 0, character: 0.3 + Math.random() * 0.4, mix: Math.random() < 0.4 ? 0.2 + Math.random() * 0.3 : 0 },
+        bitcrusher: { bitDepth: Math.random() < 0.2 ? 8 + Math.floor(Math.random() * 4) : 16, crush: 1, mix: Math.random() < 0.2 ? 0.3 : 0 },
+        delay: { time: 0, feedback: 0, mix: 0 },
+        reverb: { decay: 0.3 + Math.random() * 0.7, size: 0.1 + Math.random() * 0.3, mix: Math.random() < 0.5 ? 0.1 + Math.random() * 0.2 : 0 },
+      };
+    }
+
+    case 'hihat': {
+      return {
+        ...basePatch,
+        osc1: { type: 'square', frequency: 200 + Math.random() * 400, detune: (Math.random() - 0.5) * 50, octave: currentPatch?.osc1.octave ?? 0 },
+        osc2: { type: 'square', frequency: 300 + Math.random() * 500, detune: (Math.random() - 0.5) * 60, octave: currentPatch?.osc2.octave ?? 0 },
+        mixer: { osc1Level: Math.random() * 0.15, osc2Level: Math.random() * 0.15, noiseLevel: 0.7 + Math.random() * 0.3 },
+        filter: { type: 'highpass', cutoff: 4000 + Math.random() * 6000, resonance: Math.random() * 6, envAmount: Math.random() * 0.3 },
+        filterEnv: { attack: 0, decay: 0.02 + Math.random() * 0.06, sustain: 0, release: 0.01 + Math.random() * 0.03 },
+        ampEnv: { attack: 0, decay: 0.02 + Math.random() * 0.08, sustain: 0, release: 0.01 + Math.random() * 0.04 },
+        pitchEnv: { amount: 0, decay: 0.01 },
+        distortion: { amount: 0, character: 0, mix: 0 },
+        bitcrusher: { bitDepth: Math.random() < 0.3 ? 6 + Math.floor(Math.random() * 6) : 16, crush: Math.random() < 0.3 ? 2 + Math.floor(Math.random() * 4) : 1, mix: Math.random() < 0.3 ? 0.3 + Math.random() * 0.4 : 0 },
+        delay: { time: 0, feedback: 0, mix: 0 },
+        reverb: { decay: 0.2 + Math.random() * 0.4, size: Math.random() * 0.2, mix: Math.random() < 0.3 ? Math.random() * 0.15 : 0 },
+      };
+    }
+
+    case 'clap': {
+      return {
+        ...basePatch,
+        osc1: { type: 'triangle', frequency: 100 + Math.random() * 200, detune: 0, octave: currentPatch?.osc1.octave ?? 0 },
+        osc2: { type: 'square', frequency: 150 + Math.random() * 200, detune: (Math.random() - 0.5) * 30, octave: currentPatch?.osc2.octave ?? 0 },
+        mixer: { osc1Level: Math.random() * 0.2, osc2Level: Math.random() * 0.15, noiseLevel: 0.6 + Math.random() * 0.4 },
+        filter: { type: 'bandpass', cutoff: 1000 + Math.random() * 3000, resonance: 2 + Math.random() * 6, envAmount: 0.3 + Math.random() * 0.4 },
+        filterEnv: { attack: 0, decay: 0.03 + Math.random() * 0.07, sustain: 0, release: 0.02 + Math.random() * 0.05 },
+        ampEnv: { attack: 0.003 + Math.random() * 0.005, decay: 0.05 + Math.random() * 0.1, sustain: 0, release: 0.03 + Math.random() * 0.07 },
+        pitchEnv: { amount: 0, decay: 0.01 },
+        distortion: { amount: 0, character: 0, mix: 0 },
+        bitcrusher: { bitDepth: 16, crush: 1, mix: 0 },
+        delay: { time: 0, feedback: 0, mix: 0 },
+        reverb: { decay: 0.5 + Math.random() * 1, size: 0.2 + Math.random() * 0.3, mix: 0.15 + Math.random() * 0.25 },
+      };
+    }
+
+    case 'tom': {
+      const tomFreq = 80 + Math.random() * 220;
+      return {
+        ...basePatch,
+        osc1: { type: Math.random() < 0.7 ? 'sine' : 'triangle', frequency: tomFreq, detune: 0, octave: currentPatch?.osc1.octave ?? 0 },
+        osc2: { type: 'sine', frequency: tomFreq * (1 + Math.random() * 0.1), detune: (Math.random() - 0.5) * 10, octave: currentPatch?.osc2.octave ?? 0 },
+        mixer: { osc1Level: 0.7 + Math.random() * 0.3, osc2Level: 0.2 + Math.random() * 0.3, noiseLevel: Math.random() * 0.2 },
+        filter: { type: 'lowpass', cutoff: 400 + Math.random() * 1200, resonance: Math.random() * 6, envAmount: 0.2 + Math.random() * 0.4 },
+        filterEnv: { attack: 0, decay: 0.08 + Math.random() * 0.15, sustain: 0, release: 0.05 + Math.random() * 0.1 },
+        ampEnv: { attack: 0, decay: 0.1 + Math.random() * 0.2, sustain: 0, release: 0.03 + Math.random() * 0.1 },
+        pitchEnv: { amount: 2 + Math.random() * 3, decay: 0.05 + Math.random() * 0.1 },
+        distortion: { amount: Math.random() < 0.3 ? 5 + Math.random() * 20 : 0, character: Math.random() * 0.3, mix: Math.random() < 0.3 ? 0.2 + Math.random() * 0.3 : 0 },
+        bitcrusher: { bitDepth: 16, crush: 1, mix: 0 },
+        delay: { time: 0, feedback: 0, mix: 0 },
+        reverb: { decay: 0.4 + Math.random() * 0.8, size: 0.1 + Math.random() * 0.3, mix: Math.random() < 0.4 ? 0.1 + Math.random() * 0.2 : 0 },
+      };
+    }
+
+    case 'abstract':
+    default: {
+      const randType = () => oscTypes[Math.floor(Math.random() * oscTypes.length)];
+      return {
+        ...basePatch,
+        osc1: { type: randType(), frequency: 30 + Math.random() * 770, detune: (Math.random() - 0.5) * 30, octave: currentPatch?.osc1.octave ?? 0 },
+        osc2: { type: randType(), frequency: 30 + Math.random() * 770, detune: (Math.random() - 0.5) * 30, octave: currentPatch?.osc2.octave ?? 0 },
+        mixer: { osc1Level: 0.3 + Math.random() * 0.7, osc2Level: Math.random() * 0.8, noiseLevel: Math.random() * 0.7 },
+        filter: { type: Math.random() < 0.7 ? 'lowpass' : filterTypes[Math.floor(Math.random() * filterTypes.length)], cutoff: 500 + Math.random() * 7500, resonance: Math.random() * 12, envAmount: Math.random() * 0.8 + 0.1 },
+        filterEnv: { attack: Math.random() * 0.02, decay: 0.05 + Math.random() * 0.45, sustain: Math.random() * 0.1, release: 0.05 + Math.random() * 0.35 },
+        ampEnv: { attack: Math.random() * 0.01, decay: 0.02 + Math.random() * 0.38, sustain: 0, release: 0.01 + Math.random() * 0.29 },
+        pitchEnv: { amount: Math.random() < 0.3 ? Math.random() * 2 : 0, decay: 0.02 + Math.random() * 0.1 },
+        distortion: { amount: Math.random() > 0.5 ? Math.random() * 100 : 0, character: Math.random(), mix: Math.random() > 0.5 ? Math.random() * 0.8 : 0 },
+        bitcrusher: { bitDepth: Math.random() > 0.6 ? Math.floor(Math.random() * 12) + 1 : 16, crush: Math.random() > 0.6 ? Math.floor(Math.random() * 20) + 1 : 1, mix: Math.random() > 0.6 ? Math.random() * 0.8 : 0 },
+        delay: { time: 0.05 + Math.random() * 0.4, feedback: Math.random() * 0.4, mix: Math.random() < 0.6 ? Math.random() * 0.3 : 0 },
+        reverb: { decay: 0.3 + Math.random() * 1.5, size: Math.random() * 0.5, mix: Math.random() < 0.4 ? Math.random() * 0.3 : 0 },
+      };
+    }
+  }
 }
 
 function generateHavocPatch(currentPatch?: Patch): Patch {
@@ -526,6 +597,7 @@ function generateHavocPatch(currentPatch?: Patch): Patch {
     sampleHold: {
       rate: 3 + Math.random() * 30,
     },
+    pitchEnv: { amount: Math.random() < 0.4 ? 1 + Math.random() * 7 : 0, decay: 0.01 + Math.random() * 0.15 },
     modEnv: {
       attack: isDrone ? Math.random() * 1 : Math.random() * 0.05,
       decay: Math.random() * 2,

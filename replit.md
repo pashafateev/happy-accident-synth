@@ -48,6 +48,7 @@ Patch {
   lfo1: LFOParams (rate, shape)
   lfo2: LFOParams (rate 0.1–200Hz, shape)
   sampleHold: SampleHoldParams (rate 0.5–50Hz)
+  pitchEnv: PitchEnvParams (amount: 0–8 multiplier, decay: 0.001–0.5s)
   reverb: ReverbParams (decay, size, mix)
   modEnv: ModEnvParams (attack, decay, sustain, release, shape: linear | exponential | logarithmic)
   modMatrix: ModRouting[] (source: lfo1|lfo2|sampleHold|env1, target, amount)
@@ -86,7 +87,8 @@ Patch {
 - **Distortion character**: 0=Saturation (tanh), 0.5=Heavy (fold+power), 1.0=Obliterate (wavefolding + sine)
 - **Bitcrusher**: ScriptProcessorNode with `(2048, 2, 2)` — stereo channels; `_bitDepthValue` and `_sampleRateReduction` are instance properties
 - **Reverb**: Algorithmic Schroeder-style — 4 comb filters (times: 0.0297, 0.0371, 0.0411, 0.0437s) with LPF + feedback gain; `updateReverbParams(decay, size, mix)` scales times and feedback dynamically
-- **Dice modes**: SAFE (conservative, ±15% deviation), MOD (moderate, ±50%), CHAOS (full random with LFO2/reverb sometimes, 2–4 mod routings), PERC (always short/punchy — tight envelopes, capped delay, lowpass bias), HAVOC (extreme — near self-oscillating resonance, all effects maxed, LFO2 at 20–200Hz FM, S&H modulation, 3–7 aggressive routings)
+- **Pitch envelope**: Frequency multiplier sweep on noteOn — `amount` × base freq exponentially decays to base freq over `decay` seconds. Creates kick drum thump (high amount, fast decay) and tom pitch drop. Applied to both oscillators via `exponentialRampToValueAtTime`. Disabled when amount=0 (default for melodic patches)
+- **Dice modes**: SAFE (conservative, ±15% deviation), MOD (moderate, ±50%), CHAOS (full random with LFO2/reverb sometimes, 2–4 mod routings), PERC (drum sub-types: kick 25%, snare 20%, hihat 15%, clap 10%, tom 15%, abstract 15% — each with tailored pitch env, filter, amp env, and effects), HAVOC (extreme — near self-oscillating resonance, all effects maxed, LFO2 at 20–200Hz FM, S&H modulation, 3–7 aggressive routings, 40% chance of pitch env)
 - **Master volume**: Fixed at 0.8 in all randomize modes; octave excluded from randomization
 
 ## Phase Status

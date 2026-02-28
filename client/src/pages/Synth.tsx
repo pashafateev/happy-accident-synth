@@ -462,9 +462,9 @@ export default function Synth() {
           </button>
           <div
             className="transition-all duration-300 ease-in-out"
-            style={{ maxHeight: oscSectionOpen ? '600px' : '0px', opacity: oscSectionOpen ? 1 : 0, overflow: 'hidden' }}
+            style={{ maxHeight: oscSectionOpen ? '800px' : '0px', opacity: oscSectionOpen ? 1 : 0, overflow: 'hidden' }}
           >
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-3 p-3">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 p-3">
               <div className="bg-card border border-[#3a332c] rounded-sm p-4 flex flex-col gap-3 panel-groove relative" data-testid="module-osc1">
                 <div className="absolute top-0 left-0 w-full h-[2px] bg-[#e8a030]/40"></div>
                 <div className="flex justify-between items-center">
@@ -496,6 +496,17 @@ export default function Synth() {
                 <div className="flex justify-around">
                   <Knob label="Freq" value={patch.osc2.frequency} min={20} max={2000} onChange={(v) => setParam('osc2', 'frequency', v)} format={(v) => `${Math.round(v)} Hz`} />
                   <Knob label="Octave" value={patch.osc2.octave} min={-2} max={2} onChange={(v) => setParam('osc2', 'octave', Math.round(v))} format={(v) => `${v > 0 ? '+' : ''}${Math.round(v)}`} />
+                </div>
+              </div>
+
+              <div className="bg-card border border-[#3a332c] rounded-sm p-4 flex flex-col gap-3 panel-groove relative" data-testid="module-pitchenv">
+                <div className="absolute top-0 left-0 w-full h-[2px] bg-[#e8a030]/40"></div>
+                <div className="flex justify-between items-center">
+                  <h2 className="font-bold uppercase tracking-[0.2em] text-xs text-[#e8dcc8]">Pitch Env</h2>
+                </div>
+                <div className="flex justify-around">
+                  <Knob label="Amount" value={patch.pitchEnv?.amount ?? 0} min={0} max={8} onChange={(v) => setParam('pitchEnv', 'amount', v)} format={(v) => `${v.toFixed(1)}×`} />
+                  <Knob label="Decay" value={patch.pitchEnv?.decay ?? 0.05} min={0.001} max={0.5} onChange={(v) => setParam('pitchEnv', 'decay', v)} format={(v) => `${(v * 1000).toFixed(0)}ms`} />
                 </div>
               </div>
 

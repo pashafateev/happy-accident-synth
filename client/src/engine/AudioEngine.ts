@@ -684,13 +684,25 @@ export class AudioEngine {
     
     this.osc1 = this.ctx.createOscillator();
     this.osc1.type = p.osc1.type;
-    this.osc1.frequency.value = f1;
     this.osc1.detune.value = p.osc1.detune;
     
     this.osc2 = this.ctx.createOscillator();
     this.osc2.type = p.osc2.type;
-    this.osc2.frequency.value = f2;
     this.osc2.detune.value = p.osc2.detune;
+
+    const pitchEnvAmount = p.pitchEnv?.amount ?? 0;
+    const pitchEnvDecay = Math.max(0.002, p.pitchEnv?.decay ?? 0.05);
+    if (pitchEnvAmount > 0) {
+      const startF1 = f1 * (1 + pitchEnvAmount);
+      const startF2 = f2 * (1 + pitchEnvAmount);
+      this.osc1.frequency.setValueAtTime(startF1, startTime);
+      this.osc1.frequency.exponentialRampToValueAtTime(Math.max(20, f1), startTime + pitchEnvDecay);
+      this.osc2.frequency.setValueAtTime(startF2, startTime);
+      this.osc2.frequency.exponentialRampToValueAtTime(Math.max(20, f2), startTime + pitchEnvDecay);
+    } else {
+      this.osc1.frequency.value = f1;
+      this.osc2.frequency.value = f2;
+    }
     
     const bufferSize = this.ctx.sampleRate * 2;
     const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
