@@ -276,53 +276,53 @@ export default function Synth() {
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col" onClick={handleStartAudio}>
       <div className="wood-grain h-3 w-full"></div>
-      <header className="flex justify-between items-center px-4 md:px-8 py-3 bg-[#2a2520] border-b border-[#3a332c]">
-        <div className="flex items-center gap-3">
+      <header className="flex flex-wrap items-center justify-between gap-2 px-3 md:px-8 py-2 md:py-3 bg-[#2a2520] border-b border-[#3a332c]">
+        <div className="flex items-center gap-2 shrink-0">
           <div className="w-3 h-3 rounded-full bg-[#cc3333] led-glow text-[#cc3333]"></div>
-          <h1 className="text-2xl font-bold tracking-[0.3em] uppercase text-[#e8dcc8]" data-testid="text-app-title">SemiMod</h1>
-          <span className="text-[9px] tracking-widest text-[#9a8e7e] uppercase hidden md:inline ml-2">programmable voice</span>
+          <h1 className="text-lg md:text-2xl font-bold tracking-[0.3em] uppercase text-[#e8dcc8]" data-testid="text-app-title">SemiMod</h1>
+          <span className="text-[9px] tracking-widest text-[#9a8e7e] uppercase hidden lg:inline ml-2">programmable voice</span>
         </div>
-        <div className="flex gap-1.5 items-center">
+        <div className="flex flex-wrap gap-1 items-center">
           <button
             onClick={(e) => { e.stopPropagation(); setIsFlipped(!isFlipped); }}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-sm text-[10px] font-bold uppercase tracking-wider transition-colors ${isFlipped ? 'bg-[#e8a030] text-[#1a1714]' : 'bg-[#3a332c] text-[#9a8e7e] hover:text-[#e8dcc8] hover:bg-[#4a3f35]'}`}
+            className={`flex items-center gap-1 px-2 md:px-3 py-1 md:py-1.5 rounded-sm text-[9px] md:text-[10px] font-bold uppercase tracking-wider transition-colors ${isFlipped ? 'bg-[#e8a030] text-[#1a1714]' : 'bg-[#3a332c] text-[#9a8e7e] hover:text-[#e8dcc8] hover:bg-[#4a3f35]'}`}
             data-testid="button-flip"
           >
-            <RotateCcw size={12} />
-            {isFlipped ? 'FRONT' : 'BACK'}
+            <RotateCcw size={11} />
+            <span className="hidden sm:inline">{isFlipped ? 'FRONT' : 'BACK'}</span>
           </button>
           <button
             onClick={(e) => { e.stopPropagation(); handleConnectMidi(); }}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-sm text-[10px] font-bold uppercase tracking-wider transition-colors ${midiConnected ? 'bg-[#6cba6c] text-[#1a1714]' : 'bg-[#3a332c] text-[#9a8e7e] hover:text-[#e8dcc8] hover:bg-[#4a3f35]'}`}
+            className={`flex items-center gap-1 px-2 md:px-3 py-1 md:py-1.5 rounded-sm text-[9px] md:text-[10px] font-bold uppercase tracking-wider transition-colors ${midiConnected ? 'bg-[#6cba6c] text-[#1a1714]' : 'bg-[#3a332c] text-[#9a8e7e] hover:text-[#e8dcc8] hover:bg-[#4a3f35]'}`}
             data-testid="button-midi"
           >
-            <Usb size={12} />
-            MIDI
+            <Usb size={11} />
+            <span className="hidden sm:inline">MIDI</span>
           </button>
           <button
             onClick={(e) => { e.stopPropagation(); setShowSaveDialog(true); }}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-sm text-[10px] font-bold uppercase tracking-wider bg-[#3a332c] text-[#9a8e7e] hover:text-[#e8dcc8] hover:bg-[#4a3f35] transition-colors"
+            className="flex items-center gap-1 px-2 md:px-3 py-1 md:py-1.5 rounded-sm text-[9px] md:text-[10px] font-bold uppercase tracking-wider bg-[#3a332c] text-[#9a8e7e] hover:text-[#e8dcc8] hover:bg-[#4a3f35] transition-colors"
             data-testid="button-save-patch"
           >
-            <Save size={12} />
-            SAVE
+            <Save size={11} />
+            <span className="hidden sm:inline">SAVE</span>
           </button>
           <button
             onClick={(e) => { e.stopPropagation(); setShowLoadDialog(true); }}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-sm text-[10px] font-bold uppercase tracking-wider bg-[#3a332c] text-[#9a8e7e] hover:text-[#e8dcc8] hover:bg-[#4a3f35] transition-colors"
+            className="flex items-center gap-1 px-2 md:px-3 py-1 md:py-1.5 rounded-sm text-[9px] md:text-[10px] font-bold uppercase tracking-wider bg-[#3a332c] text-[#9a8e7e] hover:text-[#e8dcc8] hover:bg-[#4a3f35] transition-colors"
             data-testid="button-load-patch"
           >
-            <FolderOpen size={12} />
-            LOAD
+            <FolderOpen size={11} />
+            <span className="hidden sm:inline">LOAD</span>
           </button>
           <button 
             onClick={handleToggleRecord}
             disabled={isProcessing}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-sm text-[10px] font-bold uppercase tracking-wider transition-colors ${isRecording ? 'bg-[#cc3333] text-white animate-pulse' : 'bg-[#3a332c] text-[#9a8e7e] hover:text-[#e8dcc8] hover:bg-[#4a3f35]'} ${isProcessing ? 'opacity-50 cursor-not-allowed' : ''}`}
+            className={`flex items-center gap-1 px-2 md:px-3 py-1 md:py-1.5 rounded-sm text-[9px] md:text-[10px] font-bold uppercase tracking-wider transition-colors ${isRecording ? 'bg-[#cc3333] text-white animate-pulse' : 'bg-[#3a332c] text-[#9a8e7e] hover:text-[#e8dcc8] hover:bg-[#4a3f35]'} ${isProcessing ? 'opacity-50 cursor-not-allowed' : ''}`}
             data-testid="button-record"
           >
-            {isProcessing ? <div className="w-3 h-3 border-2 border-[#e8a030] border-t-transparent rounded-full animate-spin"></div> : isRecording ? <Square size={12} className="fill-white" /> : <Circle size={12} className="text-[#cc3333] fill-[#cc3333]" />}
-            {isProcessing ? 'WAIT' : isRecording ? 'STOP' : 'REC'}
+            {isProcessing ? <div className="w-3 h-3 border-2 border-[#e8a030] border-t-transparent rounded-full animate-spin"></div> : isRecording ? <Square size={11} className="fill-white" /> : <Circle size={11} className="text-[#cc3333] fill-[#cc3333]" />}
+            <span className="hidden sm:inline">{isProcessing ? 'WAIT' : isRecording ? 'STOP' : 'REC'}</span>
           </button>
         </div>
       </header>
