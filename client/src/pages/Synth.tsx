@@ -487,7 +487,7 @@ export default function Synth() {
           </button>
           <div
             className="transition-all duration-300 ease-in-out"
-            style={{ maxHeight: oscSectionOpen ? '800px' : '0px', opacity: oscSectionOpen ? 1 : 0, overflow: 'hidden' }}
+            style={{ maxHeight: oscSectionOpen ? '2000px' : '0px', opacity: oscSectionOpen ? 1 : 0, overflow: oscSectionOpen ? 'visible' : 'hidden' }}
           >
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 p-3">
               <div className="bg-card border border-[#3a332c] rounded-sm p-4 flex flex-col gap-3 panel-groove relative" data-testid="module-osc1">
@@ -599,7 +599,7 @@ export default function Synth() {
           </button>
           <div
             className="transition-all duration-300 ease-in-out"
-            style={{ maxHeight: fxSectionOpen ? '500px' : '0px', opacity: fxSectionOpen ? 1 : 0, overflow: 'hidden' }}
+            style={{ maxHeight: fxSectionOpen ? '2000px' : '0px', opacity: fxSectionOpen ? 1 : 0, overflow: fxSectionOpen ? 'visible' : 'hidden' }}
           >
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3 p-3">
               <div className="bg-card border border-[#3a332c] rounded-sm p-4 flex flex-col gap-3 panel-groove relative" data-testid="module-distortion">
