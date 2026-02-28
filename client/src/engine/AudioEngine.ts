@@ -1,5 +1,16 @@
 import { Patch, defaultPatch } from '../store/synthStore';
 
+function makeDistortionCurve(amount: number): Float32Array {
+  const k = amount;
+  const n = 44100;
+  const curve = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const x = (i * 2) / n - 1;
+    curve[i] = ((3 + k) * x * 20 * (Math.PI / 180)) / (Math.PI + k * Math.abs(x));
+  }
+  return curve;
+}
+
 export class AudioEngine {
   ctx: AudioContext | null = null;
   masterGain: GainNode | null = null;
@@ -12,6 +23,15 @@ export class AudioEngine {
   noiseGain: GainNode | null = null;
   
   filter: BiquadFilterNode | null = null;
+  
+  distortion: WaveShaperNode | null = null;
+  distortionDry: GainNode | null = null;
+  distortionWet: GainNode | null = null;
+  
+  bitcrusherNode: ScriptProcessorNode | null = null;
+  bitcrusherDry: GainNode | null = null;
+  bitcrusherWet: GainNode | null = null;
+  
   delay: DelayNode | null = null;
   delayFeedback: GainNode | null = null;
   delayMix: GainNode | null = null;
@@ -26,6 +46,9 @@ export class AudioEngine {
   currentPatch: Patch = defaultPatch;
   isPlaying = false;
   
+  midiAccess: MIDIAccess | null = null;
+  onMidiNote: ((note: number, velocity: number, isOn: boolean) => void) | null = null;
+  
   init() {
     if (this.ctx) return;
     this.ctx = new (window.AudioContext || (window as any).webkitAudioContext)();
@@ -39,16 +62,62 @@ export class AudioEngine {
     this.ampEnv = this.ctx.createGain();
     this.ampEnv.gain.value = 0;
     
+    // Distortion
+    this.distortion = this.ctx.createWaveShaper();
+    this.distortion.oversample = '4x';
+    this.distortionDry = this.ctx.createGain();
+    this.distortionWet = this.ctx.createGain();
+    
+    // Bitcrusher (ScriptProcessor)
+    this.bitcrusherNode = this.ctx.createScriptProcessor(4096, 1, 1);
+    let bitDepth = 16;
+    this.bitcrusherNode.onaudioprocess = (e) => {
+      const input = e.inputBuffer.getChannelData(0);
+      const output = e.outputBuffer.getChannelData(0);
+      const step = Math.pow(0.5, bitDepth);
+      for (let i = 0; i < input.length; i++) {
+        output[i] = step * Math.floor(input[i] / step + 0.5);
+      }
+    };
+    Object.defineProperty(this, '_bitDepth', {
+      get: () => bitDepth,
+      set: (v: number) => { bitDepth = v; },
+      configurable: true,
+    });
+    this.bitcrusherDry = this.ctx.createGain();
+    this.bitcrusherWet = this.ctx.createGain();
+    
+    // Delay
     this.delay = this.ctx.createDelay(2.0);
     this.delayFeedback = this.ctx.createGain();
     this.delayMix = this.ctx.createGain();
     this.dryMix = this.ctx.createGain();
     
-    // Routing: Mixer -> Filter -> AmpEnv -> (Dry/Wet Delay) -> Master
+    // Signal chain:
+    // Filter -> AmpEnv -> Distortion(dry/wet) -> Bitcrusher(dry/wet) -> Delay(dry/wet) -> Master
     this.filter.connect(this.ampEnv);
     
-    this.ampEnv.connect(this.dryMix);
-    this.ampEnv.connect(this.delay);
+    // AmpEnv -> Distortion mix
+    this.ampEnv.connect(this.distortionDry);
+    this.ampEnv.connect(this.distortion);
+    this.distortion.connect(this.distortionWet);
+    
+    // Merge distortion -> bitcrusher mix
+    const postDistortion = this.ctx.createGain();
+    this.distortionDry.connect(postDistortion);
+    this.distortionWet.connect(postDistortion);
+    
+    postDistortion.connect(this.bitcrusherDry);
+    postDistortion.connect(this.bitcrusherNode);
+    this.bitcrusherNode.connect(this.bitcrusherWet);
+    
+    // Merge bitcrusher -> delay mix
+    const postBitcrusher = this.ctx.createGain();
+    this.bitcrusherDry.connect(postBitcrusher);
+    this.bitcrusherWet.connect(postBitcrusher);
+    
+    postBitcrusher.connect(this.dryMix);
+    postBitcrusher.connect(this.delay);
     
     this.delay.connect(this.delayFeedback);
     this.delayFeedback.connect(this.delay);
@@ -56,6 +125,34 @@ export class AudioEngine {
     
     this.dryMix.connect(this.masterGain);
     this.delayMix.connect(this.masterGain);
+  }
+  
+  async initMidi() {
+    if (!navigator.requestMIDIAccess) return false;
+    try {
+      this.midiAccess = await navigator.requestMIDIAccess();
+      this.midiAccess.inputs.forEach((input) => {
+        input.onmidimessage = (e) => this.handleMidiMessage(e);
+      });
+      this.midiAccess.onstatechange = () => {
+        this.midiAccess!.inputs.forEach((input) => {
+          input.onmidimessage = (e) => this.handleMidiMessage(e);
+        });
+      };
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  
+  private handleMidiMessage(e: MIDIMessageEvent) {
+    const [status, note, velocity] = e.data!;
+    const command = status & 0xf0;
+    if (command === 0x90 && velocity > 0) {
+      this.onMidiNote?.(note, velocity, true);
+    } else if (command === 0x80 || (command === 0x90 && velocity === 0)) {
+      this.onMidiNote?.(note, velocity, false);
+    }
   }
   
   startRecording() {
@@ -92,6 +189,20 @@ export class AudioEngine {
         this.filter.frequency.value = patch.filter.cutoff;
         this.filter.Q.value = patch.filter.resonance;
       }
+    }
+    
+    // Distortion
+    if (this.distortion && this.distortionDry && this.distortionWet) {
+      this.distortion.curve = makeDistortionCurve(patch.distortion.amount);
+      this.distortionWet.gain.value = patch.distortion.mix;
+      this.distortionDry.gain.value = 1.0 - patch.distortion.mix;
+    }
+    
+    // Bitcrusher
+    if (this.bitcrusherDry && this.bitcrusherWet) {
+      (this as any)._bitDepth = patch.bitcrusher.bitDepth;
+      this.bitcrusherWet.gain.value = patch.bitcrusher.mix;
+      this.bitcrusherDry.gain.value = 1.0 - patch.bitcrusher.mix;
     }
     
     if (this.delay && this.delayFeedback && this.delayMix && this.dryMix) {
@@ -223,6 +334,10 @@ export class AudioEngine {
       this.noise.stop(now + p.ampEnv.release);
       this.noise = null;
     }
+  }
+  
+  midiNoteToFreq(note: number): number {
+    return 440 * Math.pow(2, (note - 69) / 12);
   }
 }
 

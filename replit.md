@@ -48,5 +48,5 @@ A web-based synthesizer that generates creative sounds with randomized parameter
 
 ## Phase Status
 - Phase 1 (MVP): Complete — synth engine, modules, keyboard, recording, WAV export, patch save/load
-- Phase 2: Pending — MIDI input, dice modes, additional effects
+- Phase 2: Complete — MIDI input, dice modes (conservative/moderate/chaotic), distortion, bitcrusher, computer keyboard mapping (A-K)
 - Phase 3: Pending — AI-suggested patches
