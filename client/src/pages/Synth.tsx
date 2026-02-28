@@ -31,6 +31,14 @@ const DICE_COLORS: Record<DiceMode, string> = {
   havoc: 'text-[#ff2222] border-[#ff2222]/50',
 };
 
+const DICE_GLOW: Record<DiceMode, string> = {
+  conservative: '#6cba6c',
+  moderate: '#e8a030',
+  chaotic: '#cc3333',
+  percussive: '#cc66aa',
+  havoc: '#ff2222',
+};
+
 export default function Synth() {
   const patch = useSynthStore(state => state.patch);
   const setParam = useSynthStore(state => state.setParam);
@@ -48,6 +56,8 @@ export default function Synth() {
   
   const [isRecording, setIsRecording] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
+  const [isRandomizing, setIsRandomizing] = useState(false);
+  const randomizeAnimKey = useRef(0);
   const maxRecordingTimeout = useRef<number | null>(null);
   
   const [showSaveDialog, setShowSaveDialog] = useState(false);
@@ -263,6 +273,13 @@ export default function Synth() {
     setDiceMode(modes[(idx + 1) % modes.length]);
   };
 
+  const handleRandomize = useCallback(() => {
+    randomizeAnimKey.current += 1;
+    setIsRandomizing(true);
+    randomizeAll();
+    setTimeout(() => setIsRandomizing(false), 500);
+  }, [randomizeAll]);
+
   const noteNames = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
   const kbLabels = ['A', 'W', 'S', 'E', 'D', 'F', 'T', 'G', 'Y', 'H', 'U', 'J', 'K'];
   const getFreq = (noteIndex: number, octave: number) => 440 * Math.pow(2, (noteIndex - 9 + (octave - 4) * 12) / 12);
@@ -359,14 +376,22 @@ export default function Synth() {
           >
         {/* Randomize + Mixer (always visible) */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-          <div className="bg-card border border-[#3a332c] rounded-sm p-4 flex flex-col justify-center items-center gap-3 panel-groove group hover:border-[#e8a030]/50 transition-colors cursor-pointer" onClick={randomizeAll} data-testid="button-randomize-all">
-            <div className="flex items-center gap-3 text-xl font-bold tracking-[0.2em] text-[#e8a030] transition-all">
-              <Dices size={28} />
-              RANDOMIZE
+          <div
+            className={`bg-card border border-[#3a332c] rounded-sm p-4 flex flex-col justify-center items-center gap-3 panel-groove group hover:border-[#e8a030]/50 transition-colors cursor-pointer relative overflow-hidden ${isRandomizing ? 'animate-randomize-border' : ''}`}
+            style={{ '--randomize-color': DICE_GLOW[diceMode] } as React.CSSProperties}
+            onClick={handleRandomize}
+            data-testid="button-randomize-all"
+          >
+            <div className="absolute inset-0 pointer-events-none" style={{ background: `radial-gradient(circle at center, ${DICE_GLOW[diceMode]}30 0%, transparent 70%)` }}>
+              {isRandomizing && <div className="absolute inset-0 animate-randomize-flash" style={{ background: `radial-gradient(circle at center, ${DICE_GLOW[diceMode]}40 0%, transparent 70%)` }} />}
+            </div>
+            <div className="flex items-center gap-3 text-xl font-bold tracking-[0.2em] text-[#e8a030] transition-all relative z-10">
+              <Dices size={28} className={isRandomizing ? 'animate-dice-spin' : ''} key={randomizeAnimKey.current} />
+              <span className={isRandomizing ? 'animate-slot-scramble' : ''} key={`txt-${randomizeAnimKey.current}`}>RANDOMIZE</span>
             </div>
             <button 
               onClick={(e) => { e.stopPropagation(); cycleDiceMode(); }}
-              className={`text-[10px] font-bold uppercase tracking-widest px-3 py-1 rounded-sm border transition-colors ${DICE_COLORS[diceMode]}`}
+              className={`text-[10px] font-bold uppercase tracking-widest px-3 py-1 rounded-sm border transition-colors relative z-10 ${DICE_COLORS[diceMode]}`}
               data-testid="button-dice-mode"
             >
               {DICE_LABELS[diceMode]}
