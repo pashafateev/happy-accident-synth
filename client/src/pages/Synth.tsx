@@ -282,8 +282,7 @@ export default function Synth() {
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2 shrink-0">
             <div className="w-3 h-3 rounded-full bg-[#cc3333] led-glow text-[#cc3333]"></div>
-            <h1 className="text-lg md:text-2xl font-bold tracking-[0.3em] uppercase text-[#e8dcc8]" data-testid="text-app-title">SemiMod</h1>
-            <span className="text-[9px] tracking-widest text-[#9a8e7e] uppercase hidden lg:inline ml-2">programmable voice</span>
+            <h1 className="text-sm font-bold tracking-[0.3em] uppercase text-[#e8dcc8] hidden md:block" data-testid="text-app-title">SemiMod</h1>
           </div>
           <div className="flex gap-1.5 items-center">
             <button
