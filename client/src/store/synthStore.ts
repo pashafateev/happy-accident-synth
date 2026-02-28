@@ -96,6 +96,16 @@ function deviate(current: number, min: number, max: number, intensity: number): 
   return Math.max(min, Math.min(max, current + deviation));
 }
 
+const oscTypes = ['sine', 'square', 'sawtooth', 'triangle'] as const;
+const filterTypes = ['lowpass', 'highpass', 'bandpass'] as const;
+
+function randomizeStringParam(current: string, options: readonly string[], intensity: number): string {
+  if (Math.random() < intensity * 0.6) {
+    return options[Math.floor(Math.random() * options.length)];
+  }
+  return current;
+}
+
 function deviateModule(currentModule: Record<string, any>, moduleName: string, intensity: number): Record<string, any> {
   const ranges = paramRanges[moduleName];
   if (!ranges) return currentModule;
@@ -106,7 +116,16 @@ function deviateModule(currentModule: Record<string, any>, moduleName: string, i
       if (moduleName.startsWith('osc') && param === 'octave') {
         result[param] = Math.round(result[param]);
       }
+      if (param === 'bitDepth' || param === 'crush') {
+        result[param] = Math.round(result[param]);
+      }
     }
+  }
+  if ((moduleName === 'osc1' || moduleName === 'osc2') && result.type) {
+    result.type = randomizeStringParam(result.type, oscTypes, intensity);
+  }
+  if (moduleName === 'filter' && result.type) {
+    result.type = randomizeStringParam(result.type, filterTypes, intensity);
   }
   return result;
 }
@@ -128,9 +147,7 @@ export const generateRandomPatch = (mode: DiceMode = 'chaotic', currentPatch?: P
     } as Patch;
   }
 
-  const types = ['sine', 'square', 'sawtooth', 'triangle'] as const;
-  const filterTypes = ['lowpass', 'highpass', 'bandpass'] as const;
-  const randType = () => types[Math.floor(Math.random() * types.length)];
+  const randType = () => oscTypes[Math.floor(Math.random() * oscTypes.length)];
   const isPercussive = Math.random() < 0.6;
   const isPad = !isPercussive && Math.random() < 0.6;
   

@@ -364,7 +364,7 @@ export default function Synth() {
             </div>
             <div className="grid grid-cols-2 gap-2">
               <Knob label="Cutoff" value={patch.filter.cutoff} min={20} max={10000} onChange={(v) => setParam('filter', 'cutoff', v)} format={(v) => `${Math.round(v)}`} />
-              <Knob label="Res" value={patch.filter.resonance} min={0} max={20} onChange={(v) => setParam('filter', 'resonance', v)} format={(v) => v.toFixed(1)} />
+              <Knob label="Reso" value={patch.filter.resonance} min={0} max={20} onChange={(v) => setParam('filter', 'resonance', v)} format={(v) => v.toFixed(1)} />
               <Knob label="Env" value={patch.filter.envAmount} min={-1} max={1} onChange={(v) => setParam('filter', 'envAmount', v)} format={(v) => v.toFixed(2)} />
               <div className="flex flex-col justify-end">
                 <select className="bg-background border border-border text-[10px] uppercase p-1 rounded text-[#ffb347] w-full outline-none" value={patch.filter.type} onChange={(e) => setParam('filter', 'type', e.target.value as any)} data-testid="select-filter-type">
