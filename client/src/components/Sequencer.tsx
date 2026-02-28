@@ -17,7 +17,7 @@ export const Sequencer: React.FC = () => {
     randomizePattern, randomizeRhythm, randomizeNotes, clearPattern,
   } = useSequencerStore();
 
-  const loopTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const autoStartedRef = useRef(false);
 
   useEffect(() => {
     audioEngine.onSeqStep = (step: number) => {
@@ -43,9 +43,11 @@ export const Sequencer: React.FC = () => {
       audioEngine.stopSequencer();
       setIsPlaying(false);
       setCurrentStep(-1);
+      autoStartedRef.current = false;
     } else {
       audioEngine.startSequencer(bpm, steps, swing);
       setIsPlaying(true);
+      autoStartedRef.current = false;
     }
   }, [isPlaying, bpm, steps, swing, setIsPlaying, setCurrentStep]);
 
@@ -62,21 +64,25 @@ export const Sequencer: React.FC = () => {
     if (!wasPlaying) {
       audioEngine.startSequencer(bpm, steps, swing);
       setIsPlaying(true);
+      autoStartedRef.current = true;
     }
-    audioEngine.startLoopRecord(loopBars, bpm);
-    setIsLoopRecording(true);
-    const duration = loopBars * (4 * 60 / bpm) * 1000 + 200;
-    loopTimerRef.current = setTimeout(() => {
+    const currentLayers = loopLayers;
+    const currentBars = loopBars;
+    audioEngine.onLoopRecordDone = () => {
       setIsLoopRecording(false);
       setHasLoop(true);
-      setLoopLayers(loopLayers + 1);
-      setLoopBarLength(loopBars);
-      if (!wasPlaying) {
+      setLoopLayers(currentLayers + 1);
+      setLoopBarLength(currentBars);
+      if (autoStartedRef.current) {
         audioEngine.stopSequencer();
         setIsPlaying(false);
         setCurrentStep(-1);
+        autoStartedRef.current = false;
       }
-    }, duration);
+      audioEngine.onLoopRecordDone = null;
+    };
+    audioEngine.startLoopRecord(loopBars, bpm);
+    setIsLoopRecording(true);
   }, [isLoopRecording, isPlaying, bpm, steps, swing, loopBars, loopLayers, setIsLoopRecording, setHasLoop, setLoopLayers, setLoopBarLength, setIsPlaying, setCurrentStep]);
 
   const handleLoopPlay = useCallback(() => {

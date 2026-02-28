@@ -155,9 +155,11 @@ export class AudioEngine {
   private loopRecordSampleCount: number = 0;
   private loopRecordMaxSamples: number = 0;
   private loopPlaybackGain: GainNode | null = null;
+  private loopMonitorGain: GainNode | null = null;
   private loopRecordSink: GainNode | null = null;
   private loopRecordingActive: boolean = false;
   private loopPreviousBuffer: AudioBuffer | null = null;
+  onLoopRecordDone: (() => void) | null = null;
   
   init() {
     if (this.ctx) return;
@@ -670,14 +672,14 @@ export class AudioEngine {
 
   private playLoopForOverdub() {
     if (!this.ctx || !this.loopBuffer) return;
-    if (!this.loopPlaybackGain) {
-      this.loopPlaybackGain = this.ctx.createGain();
-      this.loopPlaybackGain.gain.value = 1;
-      this.loopPlaybackGain.connect(this.masterGain!);
+    if (!this.loopMonitorGain) {
+      this.loopMonitorGain = this.ctx.createGain();
+      this.loopMonitorGain.gain.value = 1;
+      this.loopMonitorGain.connect(this.ctx.destination);
     }
     this.loopSource = this.ctx.createBufferSource();
     this.loopSource.buffer = this.loopBuffer;
-    this.loopSource.connect(this.loopPlaybackGain);
+    this.loopSource.connect(this.loopMonitorGain);
     this.loopSource.start();
   }
 
@@ -739,6 +741,7 @@ export class AudioEngine {
     this.loopBuffer = newBuffer;
     this.loopRecordBuffers = [];
     this.loopPreviousBuffer = null;
+    this.onLoopRecordDone?.();
   }
 
   playLoop() {
