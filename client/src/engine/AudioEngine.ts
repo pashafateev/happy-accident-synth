@@ -72,7 +72,8 @@ export class AudioEngine {
     return new Promise((resolve) => {
       if (!this.recorder) return resolve(new Blob());
       this.recorder.onstop = () => {
-        const blob = new Blob(this.recordedChunks, { type: 'audio/webm' });
+        const type = this.recorder?.mimeType || 'audio/webm';
+        const blob = new Blob(this.recordedChunks, { type });
         resolve(blob);
       };
       this.recorder.stop();

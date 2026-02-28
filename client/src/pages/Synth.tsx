@@ -4,12 +4,14 @@ import { audioEngine } from "../engine/AudioEngine";
 import { Knob } from "../components/Knob";
 import { Dices, Play, Square, Circle, Download } from "lucide-react";
 import { audioBufferToWav } from "../utils/wavExport";
+import { useToast } from "@/hooks/use-toast";
 
 export default function Synth() {
   const patch = useSynthStore(state => state.patch);
   const setParam = useSynthStore(state => state.setParam);
   const randomizeAll = useSynthStore(state => state.randomizeAll);
   const randomizeModule = useSynthStore(state => state.randomizeModule);
+  const { toast } = useToast();
   
   const [isPlaying, setIsPlaying] = useState(false);
   const [activeNote, setActiveNote] = useState<number | null>(null);
@@ -64,29 +66,51 @@ export default function Synth() {
       setIsProcessing(true);
       if (maxRecordingTimeout.current) clearTimeout(maxRecordingTimeout.current);
       
-      const blob = await audioEngine.stopRecording();
-      const arrayBuffer = await blob.arrayBuffer();
-      
-      // Decode WebM audio via AudioContext
-      const ctx = audioEngine.ctx!;
-      const audioBuffer = await ctx.decodeAudioData(arrayBuffer);
-      
-      // Convert to WAV
-      const wavBuffer = audioBufferToWav(audioBuffer);
-      const wavBlob = new Blob([wavBuffer], { type: 'audio/wav' });
-      
-      // Download
-      const url = URL.createObjectURL(wavBlob);
-      const a = document.createElement('a');
-      a.style.display = 'none';
-      a.href = url;
-      a.download = `semimod-patch-${new Date().getTime()}.wav`;
-      document.body.appendChild(a);
-      a.click();
-      setTimeout(() => {
-        document.body.removeChild(a);
-        URL.revokeObjectURL(url);
-      }, 100);
+      try {
+        const blob = await audioEngine.stopRecording();
+        const arrayBuffer = await blob.arrayBuffer();
+        
+        let finalBlob = blob;
+        let extension = blob.type.includes('mp4') ? 'mp4' : 'webm';
+        
+        try {
+          // Decode WebM audio via AudioContext
+          const ctx = audioEngine.ctx!;
+          const audioBuffer = await ctx.decodeAudioData(arrayBuffer);
+          
+          // Convert to WAV
+          const wavBuffer = audioBufferToWav(audioBuffer);
+          finalBlob = new Blob([wavBuffer], { type: 'audio/wav' });
+          extension = 'wav';
+        } catch (decodeError) {
+          console.warn('Failed to decode for WAV conversion, falling back to original format', decodeError);
+          toast({
+            title: "WAV Conversion Failed",
+            description: `Falling back to ${extension.toUpperCase()} download.`,
+            variant: "destructive"
+          });
+        }
+        
+        // Download
+        const url = URL.createObjectURL(finalBlob);
+        const a = document.createElement('a');
+        a.style.display = 'none';
+        a.href = url;
+        a.download = `semimod-patch-${new Date().getTime()}.${extension}`;
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(() => {
+          document.body.removeChild(a);
+          URL.revokeObjectURL(url);
+        }, 100);
+      } catch (err) {
+        console.error("Recording error:", err);
+        toast({
+          title: "Recording Error",
+          description: "An error occurred while stopping the recording.",
+          variant: "destructive"
+        });
+      }
       
       setIsProcessing(false);
     } else {
