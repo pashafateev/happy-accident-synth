@@ -2,7 +2,8 @@ import { useEffect, useState, useRef, useCallback } from "react";
 import { useSynthStore, type Patch as SynthPatch, type DiceMode } from "../store/synthStore";
 import { audioEngine } from "../engine/AudioEngine";
 import { Knob } from "../components/Knob";
-import { Dices, Play, Square, Circle, Save, FolderOpen, Trash2, X, Usb, ChevronLeft, ChevronRight } from "lucide-react";
+import { ModMatrix } from "../components/ModMatrix";
+import { Dices, Play, Square, Circle, Save, FolderOpen, Trash2, X, Usb, ChevronLeft, ChevronRight, RotateCcw } from "lucide-react";
 import { audioBufferToWav } from "../utils/wavExport";
 import { useToast } from "@/hooks/use-toast";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -50,6 +51,7 @@ export default function Synth() {
   const [patchName, setPatchName] = useState("");
   const [midiConnected, setMidiConnected] = useState(false);
   const [keyboardOctave, setKeyboardOctave] = useState(4);
+  const [isFlipped, setIsFlipped] = useState(false);
 
   const { data: savedPatches = [] } = useQuery<SavedPatch[]>({
     queryKey: ["/api/patches"],
@@ -280,6 +282,14 @@ export default function Synth() {
         </div>
         <div className="flex gap-2 items-center">
           <button
+            onClick={(e) => { e.stopPropagation(); setIsFlipped(!isFlipped); }}
+            className={`flex items-center gap-1.5 bg-card border px-3 py-2 rounded text-xs transition-colors ${isFlipped ? 'border-primary/50 text-primary' : 'border-border text-muted-foreground hover:text-foreground hover:border-primary/50'}`}
+            data-testid="button-flip"
+          >
+            <RotateCcw size={14} />
+            {isFlipped ? 'FRONT' : 'BACK'}
+          </button>
+          <button
             onClick={(e) => { e.stopPropagation(); handleConnectMidi(); }}
             className={`flex items-center gap-1.5 bg-card border px-3 py-2 rounded text-xs transition-colors ${midiConnected ? 'border-green-500/50 text-green-400' : 'border-border text-muted-foreground hover:text-foreground hover:border-primary/50'}`}
             data-testid="button-midi"
@@ -315,7 +325,19 @@ export default function Synth() {
         </div>
       </header>
 
-      <main className="flex-1 flex flex-col gap-4 max-w-7xl mx-auto w-full">
+      <div className="flex-1 max-w-7xl mx-auto w-full" style={{ perspective: '2000px' }}>
+        <div
+          className="relative w-full transition-transform duration-700 ease-in-out"
+          style={{
+            transformStyle: 'preserve-3d',
+            transform: isFlipped ? 'rotateY(180deg)' : 'rotateY(0deg)',
+          }}
+        >
+          {/* FRONT FACE */}
+          <main
+            className="flex flex-col gap-4 w-full"
+            style={{ backfaceVisibility: 'hidden' }}
+          >
         {/* Modules Row 1: OSC, Filter, Envelopes */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-3">
           
@@ -554,6 +576,19 @@ export default function Synth() {
           </div>
         </div>
       </main>
+
+          {/* BACK FACE */}
+          <div
+            className="absolute top-0 left-0 w-full min-h-[500px] flex flex-col gap-4 bg-background p-4 rounded-lg border border-border"
+            style={{
+              backfaceVisibility: 'hidden',
+              transform: 'rotateY(180deg)',
+            }}
+          >
+            <ModMatrix />
+          </div>
+        </div>
+      </div>
 
       {/* Save Dialog */}
       {showSaveDialog && (

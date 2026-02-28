@@ -1,4 +1,4 @@
-import { Patch, defaultPatch } from '../store/synthStore';
+import { Patch, defaultPatch, paramRanges, type ModRouting } from '../store/synthStore';
 
 function makeSaturationCurve(drive: number): Float32Array {
   const n = 44100;
@@ -59,6 +59,13 @@ function makeDistortionCurve(amount: number, character: number): Float32Array {
   return curve;
 }
 
+function getParamRange(target: string): [number, number] | null {
+  const [mod, param] = target.split('.');
+  const ranges = paramRanges[mod];
+  if (!ranges || !ranges[param]) return null;
+  return ranges[param];
+}
+
 export class AudioEngine {
   ctx: AudioContext | null = null;
   masterGain: GainNode | null = null;
@@ -98,6 +105,18 @@ export class AudioEngine {
   
   midiAccess: MIDIAccess | null = null;
   onMidiNote: ((note: number, velocity: number, isOn: boolean) => void) | null = null;
+
+  lfoOsc: OscillatorNode | null = null;
+  lfoGain: GainNode | null = null;
+  lfoValue: number = 0;
+  lfoAnalyser: AnalyserNode | null = null;
+  lfoBuffer: Float32Array = new Float32Array(32);
+
+  envValue: number = 0;
+  noteOnTime: number = 0;
+  modAnimFrame: number = 0;
+  playingBaseFreq: number = 440;
+  onModUpdate: ((modValues: Record<string, number>) => void) | null = null;
   
   init() {
     if (this.ctx) return;
@@ -186,6 +205,145 @@ export class AudioEngine {
     
     this.dryMix.connect(this.masterGain);
     this.delayMix.connect(this.masterGain);
+
+    // LFO
+    this.lfoOsc = this.ctx.createOscillator();
+    this.lfoOsc.type = 'sine';
+    this.lfoOsc.frequency.value = 2;
+    this.lfoGain = this.ctx.createGain();
+    this.lfoGain.gain.value = 1;
+    this.lfoAnalyser = this.ctx.createAnalyser();
+    this.lfoAnalyser.fftSize = 32;
+    this.lfoOsc.connect(this.lfoGain);
+    this.lfoGain.connect(this.lfoAnalyser);
+    this.lfoOsc.start();
+
+    this.startModLoop();
+  }
+
+  private startModLoop() {
+    const tick = () => {
+      this.modAnimFrame = requestAnimationFrame(tick);
+
+      if (this.lfoAnalyser) {
+        this.lfoAnalyser.getFloatTimeDomainData(this.lfoBuffer);
+        this.lfoValue = this.lfoBuffer[0];
+      }
+
+      if (this.isPlaying && this.ctx) {
+        const p = this.currentPatch;
+        const elapsed = this.ctx.currentTime - this.noteOnTime;
+        const { attack, decay, sustain, release } = p.filterEnv;
+        if (elapsed < attack) {
+          this.envValue = elapsed / attack;
+        } else if (elapsed < attack + decay) {
+          this.envValue = 1 - ((elapsed - attack) / decay) * (1 - sustain);
+        } else {
+          this.envValue = sustain;
+        }
+      } else {
+        this.envValue *= 0.95;
+      }
+
+      this.applyModulations();
+    };
+    this.modAnimFrame = requestAnimationFrame(tick);
+  }
+
+  private applyModulations() {
+    const p = this.currentPatch;
+    if (!p.modMatrix || p.modMatrix.length === 0) return;
+
+    const modValues: Record<string, number> = {};
+
+    for (const routing of p.modMatrix) {
+      const sourceValue = routing.source === 'lfo1' ? this.lfoValue : this.envValue;
+      const modAmount = sourceValue * routing.amount;
+      const range = getParamRange(routing.target);
+      if (!range) continue;
+
+      const [min, max] = range;
+      const paramRange = max - min;
+      const offset = modAmount * paramRange;
+
+      const [mod, param] = routing.target.split('.');
+      const baseValue = (p as any)[mod]?.[param];
+      if (typeof baseValue !== 'number') continue;
+
+      const modulated = Math.max(min, Math.min(max, baseValue + offset));
+      modValues[routing.target] = modulated;
+
+      this.applyModulatedValue(routing.target, modulated);
+    }
+
+    this.onModUpdate?.(modValues);
+  }
+
+  private applyModulatedValue(target: string, value: number) {
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+
+    switch (target) {
+      case 'filter.cutoff':
+        if (this.filter && this.isPlaying) {
+          this.filter.frequency.setTargetAtTime(value, now, 0.01);
+        }
+        break;
+      case 'filter.resonance':
+        if (this.filter) this.filter.Q.setTargetAtTime(value, now, 0.01);
+        break;
+      case 'osc1.frequency':
+        if (this.osc1 && this.isPlaying) {
+          const baseF = this.currentPatch.osc1.frequency || 440;
+          const ratio = value / baseF;
+          this.osc1.frequency.setTargetAtTime(this.playingBaseFreq * ratio * Math.pow(2, this.currentPatch.osc1.octave), now, 0.01);
+        }
+        break;
+      case 'osc1.detune':
+        if (this.osc1) this.osc1.detune.setTargetAtTime(value, now, 0.01);
+        break;
+      case 'osc2.frequency':
+        if (this.osc2 && this.isPlaying) {
+          const baseF = this.currentPatch.osc2.frequency || 440;
+          const ratio = value / baseF;
+          this.osc2.frequency.setTargetAtTime(this.playingBaseFreq * ratio * Math.pow(2, this.currentPatch.osc2.octave), now, 0.01);
+        }
+        break;
+      case 'osc2.detune':
+        if (this.osc2) this.osc2.detune.setTargetAtTime(value, now, 0.01);
+        break;
+      case 'mixer.osc1Level':
+        if (this.osc1Gain) this.osc1Gain.gain.setTargetAtTime(value, now, 0.01);
+        break;
+      case 'mixer.osc2Level':
+        if (this.osc2Gain) this.osc2Gain.gain.setTargetAtTime(value, now, 0.01);
+        break;
+      case 'mixer.noiseLevel':
+        if (this.noiseGain) this.noiseGain.gain.setTargetAtTime(value, now, 0.01);
+        break;
+      case 'distortion.amount':
+        if (this.distortion) {
+          this.distortion.curve = makeDistortionCurve(value, this.currentPatch.distortion.character ?? 0);
+        }
+        break;
+      case 'distortion.character':
+        if (this.distortion) {
+          this.distortion.curve = makeDistortionCurve(this.currentPatch.distortion.amount, value);
+        }
+        break;
+      case 'delay.time':
+        if (this.delay) this.delay.delayTime.setTargetAtTime(value, now, 0.05);
+        break;
+      case 'delay.feedback':
+        if (this.delayFeedback) this.delayFeedback.gain.setTargetAtTime(value, now, 0.01);
+        break;
+      case 'delay.mix':
+        if (this.delayMix && this.dryMix) {
+          this.delayMix.gain.setTargetAtTime(value, now, 0.01);
+          this.dryMix.gain.setTargetAtTime(1.0 - value * 0.5, now, 0.01);
+        }
+        break;
+    }
   }
   
   async initMidi() {
@@ -207,7 +365,8 @@ export class AudioEngine {
   }
   
   private handleMidiMessage(e: MIDIMessageEvent) {
-    const [status, note, velocity] = e.data!;
+    const data = e.data!;
+    const status = data[0], note = data[1], velocity = data[2];
     const command = status & 0xf0;
     if (command === 0x90 && velocity > 0) {
       this.onMidiNote?.(note, velocity, true);
@@ -289,6 +448,12 @@ export class AudioEngine {
       if (this.osc2Gain) this.osc2Gain.gain.value = patch.mixer.osc2Level;
       if (this.noiseGain) this.noiseGain.gain.value = patch.mixer.noiseLevel;
     }
+
+    // LFO params
+    if (this.lfoOsc) {
+      this.lfoOsc.type = patch.lfo1?.shape ?? 'sine';
+      this.lfoOsc.frequency.value = patch.lfo1?.rate ?? 2;
+    }
   }
 
   noteOn(baseFreq?: number) {
@@ -300,9 +465,11 @@ export class AudioEngine {
     
     this.noteOff();
     this.isPlaying = true;
+    this.noteOnTime = now;
     
-    const f1 = baseFreq ? baseFreq * Math.pow(2, p.osc1.octave) : p.osc1.frequency * Math.pow(2, p.osc1.octave);
-    const f2 = baseFreq ? baseFreq * Math.pow(2, p.osc2.octave) : p.osc2.frequency * Math.pow(2, p.osc2.octave);
+    this.playingBaseFreq = baseFreq || p.osc1.frequency;
+    const f1 = this.playingBaseFreq * Math.pow(2, p.osc1.octave);
+    const f2 = (baseFreq || p.osc2.frequency) * Math.pow(2, p.osc2.octave);
     
     this.osc1 = this.ctx.createOscillator();
     this.osc1.type = p.osc1.type;

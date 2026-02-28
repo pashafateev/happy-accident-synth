@@ -49,6 +49,43 @@ export interface MasterParams {
   volume: number;
 }
 
+export type LFOShape = 'sine' | 'square' | 'triangle' | 'sawtooth';
+
+export interface LFOParams {
+  rate: number;
+  shape: LFOShape;
+}
+
+export type ModSource = 'lfo1' | 'env1';
+
+export interface ModRouting {
+  source: ModSource;
+  target: string;
+  amount: number;
+}
+
+export const MOD_TARGETS: { id: string; label: string; group: string }[] = [
+  { id: 'filter.cutoff', label: 'Cutoff', group: 'Filter' },
+  { id: 'filter.resonance', label: 'Reso', group: 'Filter' },
+  { id: 'osc1.frequency', label: 'Freq', group: 'OSC 1' },
+  { id: 'osc1.detune', label: 'Detune', group: 'OSC 1' },
+  { id: 'osc2.frequency', label: 'Freq', group: 'OSC 2' },
+  { id: 'osc2.detune', label: 'Detune', group: 'OSC 2' },
+  { id: 'mixer.osc1Level', label: 'OSC1', group: 'Mixer' },
+  { id: 'mixer.osc2Level', label: 'OSC2', group: 'Mixer' },
+  { id: 'mixer.noiseLevel', label: 'Noise', group: 'Mixer' },
+  { id: 'distortion.amount', label: 'Drive', group: 'Dist' },
+  { id: 'distortion.character', label: 'Char', group: 'Dist' },
+  { id: 'delay.time', label: 'Time', group: 'Delay' },
+  { id: 'delay.feedback', label: 'FB', group: 'Delay' },
+  { id: 'delay.mix', label: 'Mix', group: 'Delay' },
+];
+
+export const MOD_SOURCES: { id: ModSource; label: string }[] = [
+  { id: 'lfo1', label: 'LFO 1' },
+  { id: 'env1', label: 'ENV 1' },
+];
+
 export interface Patch {
   osc1: OscParams;
   osc2: OscParams;
@@ -60,6 +97,8 @@ export interface Patch {
   distortion: DistortionParams;
   bitcrusher: BitcrusherParams;
   master: MasterParams;
+  lfo1: LFOParams;
+  modMatrix: ModRouting[];
 }
 
 export type DiceMode = 'conservative' | 'moderate' | 'chaotic';
@@ -74,7 +113,9 @@ export const defaultPatch: Patch = {
   delay: { time: 0.3, feedback: 0.4, mix: 0.2 },
   distortion: { amount: 0, character: 0, mix: 0 },
   bitcrusher: { bitDepth: 16, crush: 1, mix: 0 },
-  master: { volume: 0.8 }
+  master: { volume: 0.8 },
+  lfo1: { rate: 2, shape: 'sine' },
+  modMatrix: [],
 };
 
 const paramRanges: Record<string, Record<string, [number, number]>> = {
@@ -88,7 +129,10 @@ const paramRanges: Record<string, Record<string, [number, number]>> = {
   distortion: { amount: [0, 100], character: [0, 1], mix: [0, 1] },
   bitcrusher: { bitDepth: [1, 16], crush: [1, 40], mix: [0, 1] },
   master: { volume: [0, 1] },
+  lfo1: { rate: [0.1, 20] },
 };
+
+export { paramRanges };
 
 function deviate(current: number, min: number, max: number, intensity: number): number {
   const range = max - min;
@@ -98,6 +142,7 @@ function deviate(current: number, min: number, max: number, intensity: number): 
 
 const oscTypes = ['sine', 'square', 'sawtooth', 'triangle'] as const;
 const filterTypes = ['lowpass', 'highpass', 'bandpass'] as const;
+const lfoShapes: LFOShape[] = ['sine', 'square', 'triangle', 'sawtooth'];
 
 function randomizeStringParam(current: string, options: readonly string[], intensity: number): string {
   if (Math.random() < intensity * 0.6) {
@@ -127,7 +172,35 @@ function deviateModule(currentModule: Record<string, any>, moduleName: string, i
   if (moduleName === 'filter' && result.type) {
     result.type = randomizeStringParam(result.type, filterTypes, intensity);
   }
+  if (moduleName === 'lfo1' && result.shape) {
+    result.shape = randomizeStringParam(result.shape, lfoShapes, intensity);
+  }
   return result;
+}
+
+function generateRandomModMatrix(intensity: number, current?: ModRouting[]): ModRouting[] {
+  if (intensity < 1 && current) {
+    return current.map(r => ({
+      ...r,
+      amount: Math.max(-1, Math.min(1, r.amount + (Math.random() - 0.5) * 2 * intensity * 0.5)),
+    })).filter(r => Math.abs(r.amount) > 0.02 || Math.random() > 0.3);
+  }
+
+  const routings: ModRouting[] = [];
+  const numRoutings = Math.floor(Math.random() * 5) + 1;
+  const sources: ModSource[] = ['lfo1', 'env1'];
+  for (let i = 0; i < numRoutings; i++) {
+    const source = sources[Math.floor(Math.random() * sources.length)];
+    const target = MOD_TARGETS[Math.floor(Math.random() * MOD_TARGETS.length)];
+    if (!routings.find(r => r.source === source && r.target === target.id)) {
+      routings.push({
+        source,
+        target: target.id,
+        amount: (Math.random() - 0.5) * 2 * 0.8,
+      });
+    }
+  }
+  return routings;
 }
 
 export const generateRandomPatch = (mode: DiceMode = 'chaotic', currentPatch?: Patch): Patch => {
@@ -144,6 +217,8 @@ export const generateRandomPatch = (mode: DiceMode = 'chaotic', currentPatch?: P
       distortion: { ...currentPatch.distortion, ...deviateModule(currentPatch.distortion, 'distortion', intensity) },
       bitcrusher: { ...currentPatch.bitcrusher, ...deviateModule(currentPatch.bitcrusher, 'bitcrusher', intensity) },
       master: currentPatch.master,
+      lfo1: { ...currentPatch.lfo1, ...deviateModule(currentPatch.lfo1, 'lfo1', intensity) } as LFOParams,
+      modMatrix: generateRandomModMatrix(intensity, currentPatch.modMatrix),
     } as Patch;
   }
 
@@ -202,7 +277,12 @@ export const generateRandomPatch = (mode: DiceMode = 'chaotic', currentPatch?: P
       crush: Math.random() > 0.7 ? Math.floor(Math.random() * 30) + 1 : 1,
       mix: Math.random() > 0.7 ? Math.random() * 0.8 : 0,
     },
-    master: { volume: 0.8 }
+    master: { volume: 0.8 },
+    lfo1: {
+      rate: 0.1 + Math.random() * 15,
+      shape: lfoShapes[Math.floor(Math.random() * lfoShapes.length)],
+    },
+    modMatrix: generateRandomModMatrix(1),
   };
 };
 
@@ -214,6 +294,9 @@ interface SynthStore {
   setDiceMode: (mode: DiceMode) => void;
   randomizeAll: () => void;
   randomizeModule: (module: keyof Patch) => void;
+  setModRouting: (source: ModSource, target: string, amount: number) => void;
+  removeModRouting: (source: ModSource, target: string) => void;
+  randomizeModMatrix: () => void;
 }
 
 export const useSynthStore = create<SynthStore>((set, get) => ({
@@ -238,5 +321,33 @@ export const useSynthStore = create<SynthStore>((set, get) => ({
     const { diceMode, patch } = get();
     const newPatch = generateRandomPatch(diceMode, patch);
     set({ patch: { ...patch, [module]: newPatch[module] } });
+  },
+  setModRouting: (source, target, amount) => set((state) => {
+    const existing = state.patch.modMatrix.filter(r => !(r.source === source && r.target === target));
+    if (Math.abs(amount) > 0.01) {
+      existing.push({ source, target, amount });
+    }
+    return { patch: { ...state.patch, modMatrix: existing } };
+  }),
+  removeModRouting: (source, target) => set((state) => ({
+    patch: {
+      ...state.patch,
+      modMatrix: state.patch.modMatrix.filter(r => !(r.source === source && r.target === target)),
+    }
+  })),
+  randomizeModMatrix: () => {
+    const { diceMode, patch } = get();
+    const intensity = diceMode === 'conservative' ? 0.15 : diceMode === 'moderate' ? 0.5 : 1;
+    set({
+      patch: {
+        ...patch,
+        modMatrix: generateRandomModMatrix(intensity, patch.modMatrix),
+        lfo1: {
+          ...patch.lfo1,
+          ...deviateModule(patch.lfo1, 'lfo1', intensity),
+          shape: randomizeStringParam(patch.lfo1.shape, lfoShapes, intensity),
+        } as LFOParams,
+      }
+    });
   },
 }));
