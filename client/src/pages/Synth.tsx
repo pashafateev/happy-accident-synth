@@ -2,7 +2,7 @@ import { useEffect, useState, useRef, useCallback } from "react";
 import { useSynthStore, type Patch as SynthPatch, type DiceMode } from "../store/synthStore";
 import { audioEngine } from "../engine/AudioEngine";
 import { Knob } from "../components/Knob";
-import { Dices, Play, Square, Circle, Save, FolderOpen, Trash2, X, Usb } from "lucide-react";
+import { Dices, Play, Square, Circle, Save, FolderOpen, Trash2, X, Usb, ChevronLeft, ChevronRight } from "lucide-react";
 import { audioBufferToWav } from "../utils/wavExport";
 import { useToast } from "@/hooks/use-toast";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -49,6 +49,7 @@ export default function Synth() {
   const [showLoadDialog, setShowLoadDialog] = useState(false);
   const [patchName, setPatchName] = useState("");
   const [midiConnected, setMidiConnected] = useState(false);
+  const [keyboardOctave, setKeyboardOctave] = useState(4);
 
   const { data: savedPatches = [] } = useQuery<SavedPatch[]>({
     queryKey: ["/api/patches"],
@@ -122,17 +123,20 @@ export default function Synth() {
 
   // Keyboard shortcuts
   useEffect(() => {
-    const keyMap: Record<string, number> = {
-      'a': 261.63, 'w': 277.18, 's': 293.66, 'e': 311.13,
-      'd': 329.63, 'f': 349.23, 't': 369.99, 'g': 392.00,
-      'y': 415.30, 'h': 440.00, 'u': 466.16, 'j': 493.88,
-      'k': 523.25,
-    };
+    const semitones = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+    const kbKeys = ['a', 'w', 's', 'e', 'd', 'f', 't', 'g', 'y', 'h', 'u', 'j', 'k'];
+    const getKeyFreq = (semitone: number) => 440 * Math.pow(2, (semitone - 9 + (keyboardOctave - 4) * 12) / 12);
+    
+    const keyMap: Record<string, number> = {};
+    kbKeys.forEach((k, i) => { keyMap[k] = getKeyFreq(semitones[i]); });
+    
     const activeKeys = new Set<string>();
     
     const onDown = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement) return;
       const key = e.key.toLowerCase();
+      if (key === 'z') { setKeyboardOctave(o => Math.max(1, o - 1)); return; }
+      if (key === 'x') { setKeyboardOctave(o => Math.min(7, o + 1)); return; }
       if (keyMap[key] && !activeKeys.has(key)) {
         activeKeys.add(key);
         handleStartAudio();
@@ -159,7 +163,7 @@ export default function Synth() {
       window.removeEventListener('keydown', onDown);
       window.removeEventListener('keyup', onUp);
     };
-  }, [handleStartAudio]);
+  }, [handleStartAudio, keyboardOctave]);
 
   const handleConnectMidi = async () => {
     handleStartAudio();
@@ -251,20 +255,18 @@ export default function Synth() {
     setDiceMode(modes[(idx + 1) % modes.length]);
   };
 
+  const noteNames = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+  const kbLabels = ['A', 'W', 'S', 'E', 'D', 'F', 'T', 'G', 'Y', 'H', 'U', 'J', 'K'];
+  const getFreq = (noteIndex: number, octave: number) => 440 * Math.pow(2, (noteIndex - 9 + (octave - 4) * 12) / 12);
+  
   const keys = [
-    { note: 'C4', freq: 261.63, isBlack: false, kb: 'A' },
-    { note: 'C#4', freq: 277.18, isBlack: true, kb: 'W' },
-    { note: 'D4', freq: 293.66, isBlack: false, kb: 'S' },
-    { note: 'D#4', freq: 311.13, isBlack: true, kb: 'E' },
-    { note: 'E4', freq: 329.63, isBlack: false, kb: 'D' },
-    { note: 'F4', freq: 349.23, isBlack: false, kb: 'F' },
-    { note: 'F#4', freq: 369.99, isBlack: true, kb: 'T' },
-    { note: 'G4', freq: 392.00, isBlack: false, kb: 'G' },
-    { note: 'G#4', freq: 415.30, isBlack: true, kb: 'Y' },
-    { note: 'A4', freq: 440.00, isBlack: false, kb: 'H' },
-    { note: 'A#4', freq: 466.16, isBlack: true, kb: 'U' },
-    { note: 'B4', freq: 493.88, isBlack: false, kb: 'J' },
-    { note: 'C5', freq: 523.25, isBlack: false, kb: 'K' },
+    ...noteNames.map((name, i) => ({
+      note: `${name}${keyboardOctave}`,
+      freq: getFreq(i, keyboardOctave),
+      isBlack: name.includes('#'),
+      kb: kbLabels[i],
+    })),
+    { note: `C${keyboardOctave + 1}`, freq: getFreq(0, keyboardOctave + 1), isBlack: false, kb: kbLabels[12] },
   ];
 
   return (
@@ -482,6 +484,27 @@ export default function Synth() {
             </button>
           </div>
           
+          <div className="flex items-center gap-2 mb-2">
+            <button
+              onClick={() => setKeyboardOctave(o => Math.max(1, o - 1))}
+              disabled={keyboardOctave <= 1}
+              className="flex items-center justify-center w-8 h-8 rounded bg-card border border-border text-muted-foreground hover:text-foreground hover:border-primary/50 transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
+              data-testid="button-octave-down"
+            >
+              <ChevronLeft size={16} />
+            </button>
+            <span className="text-xs font-mono text-primary uppercase tracking-wider min-w-[60px] text-center" data-testid="text-octave">OCT {keyboardOctave}</span>
+            <button
+              onClick={() => setKeyboardOctave(o => Math.min(7, o + 1))}
+              disabled={keyboardOctave >= 7}
+              className="flex items-center justify-center w-8 h-8 rounded bg-card border border-border text-muted-foreground hover:text-foreground hover:border-primary/50 transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
+              data-testid="button-octave-up"
+            >
+              <ChevronRight size={16} />
+            </button>
+            <span className="text-[9px] font-mono text-muted-foreground/50 ml-2 hidden md:inline">Z/X to shift</span>
+          </div>
+
           <div className="relative h-28 flex select-none touch-none bg-background rounded-md border border-border p-1">
             <div className="flex w-full h-full gap-[2px]">
               {keys.filter(k => !k.isBlack).map((k) => (
