@@ -3,7 +3,7 @@ import { useSynthStore, type Patch as SynthPatch, type DiceMode } from "../store
 import { audioEngine } from "../engine/AudioEngine";
 import { Knob } from "../components/Knob";
 import { ModMatrix } from "../components/ModMatrix";
-import { Dices, Play, Square, Circle, Save, FolderOpen, Trash2, X, Usb, ChevronLeft, ChevronRight, RotateCcw } from "lucide-react";
+import { Dices, Play, Square, Circle, Save, FolderOpen, Trash2, X, Usb, ChevronLeft, ChevronRight, OctagonX } from "lucide-react";
 import { audioBufferToWav } from "../utils/wavExport";
 import { useToast } from "@/hooks/use-toast";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -287,12 +287,24 @@ export default function Synth() {
           </div>
           <div className="flex gap-1.5 items-center">
             <button
-              onClick={(e) => { e.stopPropagation(); setIsFlipped(!isFlipped); }}
-              className={`flex items-center justify-center w-9 h-9 rounded-sm transition-colors ${isFlipped ? 'bg-[#e8a030] text-[#1a1714]' : 'bg-[#3a332c] text-[#9a8e7e] hover:text-[#e8dcc8] hover:bg-[#4a3f35]'}`}
-              data-testid="button-flip"
-              title={isFlipped ? 'Front' : 'Back'}
+              onClick={(e) => { e.stopPropagation(); audioEngine.noteOff(); }}
+              className="flex items-center justify-center w-9 h-9 rounded-sm bg-[#3a332c] text-[#cc3333] hover:bg-[#cc3333] hover:text-[#1a1714] transition-colors"
+              data-testid="button-panic"
+              title="Stop all sound"
             >
-              <RotateCcw size={18} />
+              <OctagonX size={18} />
+            </button>
+            <button
+              onClick={(e) => { e.stopPropagation(); setIsFlipped(!isFlipped); }}
+              className="flex items-center gap-1.5 h-9 px-3 rounded-sm transition-colors bg-[#3a332c] hover:bg-[#4a3f35] border border-[#4a3f35]"
+              data-testid="button-flip"
+              title={isFlipped ? 'Show Synth' : 'Show Mod Matrix'}
+            >
+              <span className={`text-[10px] font-bold tracking-wider uppercase ${!isFlipped ? 'text-[#e8a030]' : 'text-[#6a5f52]'}`}>SYNTH</span>
+              <div className="w-6 h-3 bg-[#1a1714] rounded-full relative">
+                <div className={`absolute top-0.5 w-2 h-2 rounded-full transition-all duration-200 ${isFlipped ? 'left-3.5 bg-[#e8a030]' : 'left-0.5 bg-[#9a8e7e]'}`}></div>
+              </div>
+              <span className={`text-[10px] font-bold tracking-wider uppercase ${isFlipped ? 'text-[#e8a030]' : 'text-[#6a5f52]'}`}>MOD</span>
             </button>
             <button
               onClick={(e) => { e.stopPropagation(); handleConnectMidi(); }}
