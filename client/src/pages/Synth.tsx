@@ -3,7 +3,7 @@ import { useSynthStore, type Patch as SynthPatch, type DiceMode } from "../store
 import { audioEngine } from "../engine/AudioEngine";
 import { Knob } from "../components/Knob";
 import { ModMatrix } from "../components/ModMatrix";
-import { Dices, Play, Square, Circle, Save, FolderOpen, Trash2, X, Usb, ChevronLeft, ChevronRight, OctagonX } from "lucide-react";
+import { Dices, Play, Square, Circle, Save, FolderOpen, Trash2, X, Usb, ChevronLeft, ChevronRight, ChevronDown, OctagonX } from "lucide-react";
 import { audioBufferToWav } from "../utils/wavExport";
 import { useToast } from "@/hooks/use-toast";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -56,6 +56,8 @@ export default function Synth() {
   const [midiConnected, setMidiConnected] = useState(false);
   const [keyboardOctave, setKeyboardOctave] = useState(4);
   const [isFlipped, setIsFlipped] = useState(false);
+  const [oscSectionOpen, setOscSectionOpen] = useState(false);
+  const [fxSectionOpen, setFxSectionOpen] = useState(false);
 
   const { data: savedPatches = [] } = useQuery<SavedPatch[]>({
     queryKey: ["/api/patches"],
@@ -355,166 +357,8 @@ export default function Synth() {
             className="flex flex-col gap-4 w-full"
             style={{ backfaceVisibility: 'hidden' }}
           >
-        {/* Modules Row 1: OSC, Filter, Envelopes */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-3">
-          
-          {/* OSC 1 */}
-          <div className="bg-card border border-[#3a332c] rounded-sm p-4 flex flex-col gap-3 panel-groove relative" data-testid="module-osc1">
-            <div className="absolute top-0 left-0 w-full h-[2px] bg-[#e8a030]/40"></div>
-            <div className="flex justify-between items-center">
-              <h2 className="font-bold uppercase tracking-[0.2em] text-xs text-[#e8dcc8]">OSC 1</h2>
-              <button onClick={() => randomizeModule('osc1')} className="text-[#9a8e7e] hover:text-[#e8a030] transition-colors" data-testid="button-randomize-osc1"><Dices size={14} /></button>
-            </div>
-            <div className="flex justify-between gap-1">
-              {['sine', 'square', 'sawtooth', 'triangle'].map(t => (
-                <button key={t} onClick={() => setParam('osc1', 'type', t as any)} className={`flex-1 py-1 text-[10px] uppercase rounded-sm border ${patch.osc1.type === t ? 'border-[#e8a030] text-[#e8a030] bg-[#e8a030]/10' : 'border-[#3a332c] text-[#9a8e7e] hover:border-[#5a4e40]'}`} data-testid={`button-osc1-${t}`}>{t.slice(0,3)}</button>
-              ))}
-            </div>
-            <div className="flex justify-around">
-              <Knob label="Freq" value={patch.osc1.frequency} min={20} max={2000} onChange={(v) => setParam('osc1', 'frequency', v)} format={(v) => `${Math.round(v)} Hz`} />
-              <Knob label="Detune" value={patch.osc1.detune} min={-50} max={50} onChange={(v) => setParam('osc1', 'detune', v)} format={(v) => `${Math.round(v)} ct`} />
-            </div>
-          </div>
-
-          {/* OSC 2 */}
-          <div className="bg-card border border-[#3a332c] rounded-sm p-4 flex flex-col gap-3 panel-groove relative" data-testid="module-osc2">
-            <div className="absolute top-0 left-0 w-full h-[2px] bg-[#e8a030]/40"></div>
-            <div className="flex justify-between items-center">
-              <h2 className="font-bold uppercase tracking-[0.2em] text-xs text-[#e8dcc8]">OSC 2</h2>
-              <button onClick={() => randomizeModule('osc2')} className="text-[#9a8e7e] hover:text-[#e8a030] transition-colors" data-testid="button-randomize-osc2"><Dices size={14} /></button>
-            </div>
-            <div className="flex justify-between gap-1">
-              {['sine', 'square', 'sawtooth', 'triangle'].map(t => (
-                <button key={t} onClick={() => setParam('osc2', 'type', t as any)} className={`flex-1 py-1 text-[10px] uppercase rounded-sm border ${patch.osc2.type === t ? 'border-[#e8a030] text-[#e8a030] bg-[#e8a030]/10' : 'border-[#3a332c] text-[#9a8e7e] hover:border-[#5a4e40]'}`} data-testid={`button-osc2-${t}`}>{t.slice(0,3)}</button>
-              ))}
-            </div>
-            <div className="flex justify-around">
-              <Knob label="Freq" value={patch.osc2.frequency} min={20} max={2000} onChange={(v) => setParam('osc2', 'frequency', v)} format={(v) => `${Math.round(v)} Hz`} />
-              <Knob label="Octave" value={patch.osc2.octave} min={-2} max={2} onChange={(v) => setParam('osc2', 'octave', Math.round(v))} format={(v) => `${v > 0 ? '+' : ''}${Math.round(v)}`} />
-            </div>
-          </div>
-
-          {/* FILTER */}
-          <div className="bg-card border border-[#3a332c] rounded-sm p-4 flex flex-col gap-3 panel-groove relative" data-testid="module-filter">
-            <div className="absolute top-0 left-0 w-full h-[2px] bg-[#cc8833]/40"></div>
-            <div className="flex justify-between items-center">
-              <h2 className="font-bold uppercase tracking-[0.2em] text-xs text-[#e8dcc8]">Filter</h2>
-              <button onClick={() => randomizeModule('filter')} className="text-[#9a8e7e] hover:text-[#cc8833] transition-colors" data-testid="button-randomize-filter"><Dices size={14} /></button>
-            </div>
-            <div className="grid grid-cols-2 gap-2">
-              <Knob label="Cutoff" value={patch.filter.cutoff} min={20} max={10000} onChange={(v) => setParam('filter', 'cutoff', v)} format={(v) => `${Math.round(v)}`} color="#cc8833" />
-              <Knob label="Reso" value={patch.filter.resonance} min={0} max={20} onChange={(v) => setParam('filter', 'resonance', v)} format={(v) => v.toFixed(1)} color="#cc8833" />
-              <Knob label="Env" value={patch.filter.envAmount} min={-1} max={1} onChange={(v) => setParam('filter', 'envAmount', v)} format={(v) => v.toFixed(2)} color="#cc8833" />
-              <div className="flex flex-col justify-end">
-                <select className="bg-[#1a1714] border border-[#3a332c] text-[10px] uppercase p-1 rounded-sm text-[#cc8833] w-full outline-none" value={patch.filter.type} onChange={(e) => setParam('filter', 'type', e.target.value as any)} data-testid="select-filter-type">
-                  <option value="lowpass">LPF</option>
-                  <option value="highpass">HPF</option>
-                  <option value="bandpass">BPF</option>
-                </select>
-              </div>
-            </div>
-          </div>
-
-          {/* AMP ENV */}
-          <div className="bg-card border border-[#3a332c] rounded-sm p-4 flex flex-col gap-3 panel-groove relative" data-testid="module-ampenv">
-            <div className="absolute top-0 left-0 w-full h-[2px] bg-[#cc3333]/40"></div>
-            <div className="flex justify-between items-center">
-              <h2 className="font-bold uppercase tracking-[0.2em] text-xs text-[#e8dcc8]">Amp Env</h2>
-              <button onClick={() => randomizeModule('ampEnv')} className="text-[#9a8e7e] hover:text-[#cc3333] transition-colors" data-testid="button-randomize-ampenv"><Dices size={14} /></button>
-            </div>
-            <div className="grid grid-cols-2 gap-2">
-              <Knob label="A" value={patch.ampEnv.attack} min={0} max={2} onChange={(v) => setParam('ampEnv', 'attack', v)} format={(v) => `${v.toFixed(2)}s`} color="#cc3333" />
-              <Knob label="D" value={patch.ampEnv.decay} min={0} max={2} onChange={(v) => setParam('ampEnv', 'decay', v)} format={(v) => `${v.toFixed(2)}s`} color="#cc3333" />
-              <Knob label="S" value={patch.ampEnv.sustain} min={0} max={1} onChange={(v) => setParam('ampEnv', 'sustain', v)} format={(v) => v.toFixed(2)} color="#cc3333" />
-              <Knob label="R" value={patch.ampEnv.release} min={0.01} max={5} onChange={(v) => setParam('ampEnv', 'release', v)} format={(v) => `${v.toFixed(2)}s`} color="#cc3333" />
-            </div>
-          </div>
-
-          {/* DELAY */}
-          <div className="bg-card border border-[#3a332c] rounded-sm p-4 flex flex-col gap-3 panel-groove relative" data-testid="module-delay">
-            <div className="absolute top-0 left-0 w-full h-[2px] bg-[#7a6aaa]/40"></div>
-            <div className="flex justify-between items-center">
-              <h2 className="font-bold uppercase tracking-[0.2em] text-xs text-[#e8dcc8]">Delay</h2>
-              <button onClick={() => randomizeModule('delay')} className="text-[#9a8e7e] hover:text-[#7a6aaa] transition-colors" data-testid="button-randomize-delay"><Dices size={14} /></button>
-            </div>
-            <div className="grid grid-cols-2 gap-2">
-              <Knob label="Time" value={patch.delay.time} min={0} max={1.5} onChange={(v) => setParam('delay', 'time', v)} format={(v) => `${v.toFixed(2)}s`} color="#7a6aaa" />
-              <Knob label="Fdbk" value={patch.delay.feedback} min={0} max={0.9} onChange={(v) => setParam('delay', 'feedback', v)} format={(v) => v.toFixed(2)} color="#7a6aaa" />
-              <div className="col-span-2 flex justify-center">
-                <Knob label="Mix" value={patch.delay.mix} min={0} max={1} onChange={(v) => setParam('delay', 'mix', v)} format={(v) => v.toFixed(2)} color="#7a6aaa" />
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Row 2: Distortion, Bitcrusher, Reverb, Randomize, Mixer */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-3">
-          
-          {/* DISTORTION */}
-          <div className="bg-card border border-[#3a332c] rounded-sm p-4 flex flex-col gap-3 panel-groove relative" data-testid="module-distortion">
-            <div className="absolute top-0 left-0 w-full h-[2px] bg-[#cc6633]/40"></div>
-            <div className="flex justify-between items-center">
-              <h2 className="font-bold uppercase tracking-[0.2em] text-xs text-[#e8dcc8]">Distortion</h2>
-              <button onClick={() => randomizeModule('distortion')} className="text-[#9a8e7e] hover:text-[#cc6633] transition-colors" data-testid="button-randomize-distortion"><Dices size={14} /></button>
-            </div>
-            <div className="flex justify-around">
-              <Knob label="Drive" value={patch.distortion.amount} min={0} max={100} onChange={(v) => setParam('distortion', 'amount', v)} format={(v) => Math.round(v).toString()} color="#cc6633" />
-              <Knob label="Mix" value={patch.distortion.mix} min={0} max={1} onChange={(v) => setParam('distortion', 'mix', v)} format={(v) => v.toFixed(2)} color="#cc6633" />
-            </div>
-            <div className="flex flex-col gap-1.5 px-1">
-              <div className="flex justify-between items-center">
-                <span className="text-[9px] font-mono text-[#9a8e7e] uppercase tracking-wider">Character</span>
-                <span className="text-[9px] font-mono text-[#cc6633]" data-testid="text-distortion-character">
-                  {patch.distortion.character <= 0.33 ? 'SATURATION' : patch.distortion.character <= 0.66 ? 'HEAVY' : 'OBLITERATE'}
-                </span>
-              </div>
-              <input
-                type="range"
-                min={0}
-                max={1}
-                step={0.01}
-                value={patch.distortion.character}
-                onChange={(e) => setParam('distortion', 'character', parseFloat(e.target.value))}
-                className="w-full h-2 appearance-none bg-[#1a1714] rounded-sm cursor-pointer touch-none [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-6 [&::-webkit-slider-thumb]:h-6 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-[#cc6633] [&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:border-[#dd7744] [&::-webkit-slider-thumb]:shadow-[0_2px_4px_rgba(0,0,0,0.4)] [&::-moz-range-thumb]:w-6 [&::-moz-range-thumb]:h-6 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:bg-[#cc6633] [&::-moz-range-thumb]:border-2 [&::-moz-range-thumb]:border-[#dd7744]"
-                data-testid="slider-distortion-character"
-              />
-              <div className="flex justify-between text-[7px] font-mono text-[#9a8e7e]/40">
-                <span>SAT</span>
-                <span>HEAVY</span>
-                <span>OBLTR</span>
-              </div>
-            </div>
-          </div>
-
-          {/* BITCRUSHER */}
-          <div className="bg-card border border-[#3a332c] rounded-sm p-4 flex flex-col gap-3 panel-groove relative" data-testid="module-bitcrusher">
-            <div className="absolute top-0 left-0 w-full h-[2px] bg-[#6cba6c]/40"></div>
-            <div className="flex justify-between items-center">
-              <h2 className="font-bold uppercase tracking-[0.2em] text-xs text-[#e8dcc8]">Bitcrusher</h2>
-              <button onClick={() => randomizeModule('bitcrusher')} className="text-[#9a8e7e] hover:text-[#6cba6c] transition-colors" data-testid="button-randomize-bitcrusher"><Dices size={14} /></button>
-            </div>
-            <div className="flex justify-around">
-              <Knob label="Bits" value={patch.bitcrusher.bitDepth} min={1} max={16} onChange={(v) => setParam('bitcrusher', 'bitDepth', Math.round(v))} format={(v) => Math.round(v).toString()} color="#6cba6c" />
-              <Knob label="Crush" value={patch.bitcrusher.crush} min={1} max={40} onChange={(v) => setParam('bitcrusher', 'crush', Math.round(v))} format={(v) => `${Math.round(v)}x`} color="#6cba6c" />
-              <Knob label="Mix" value={patch.bitcrusher.mix} min={0} max={1} onChange={(v) => setParam('bitcrusher', 'mix', v)} format={(v) => v.toFixed(2)} color="#6cba6c" />
-            </div>
-          </div>
-
-          {/* REVERB */}
-          <div className="bg-card border border-[#3a332c] rounded-sm p-4 flex flex-col gap-3 panel-groove relative" data-testid="module-reverb">
-            <div className="absolute top-0 left-0 w-full h-[2px] bg-[#5588aa]/40"></div>
-            <div className="flex justify-between items-center">
-              <h2 className="font-bold uppercase tracking-[0.2em] text-xs text-[#e8dcc8]">Reverb</h2>
-              <button onClick={() => randomizeModule('reverb')} className="text-[#9a8e7e] hover:text-[#5588aa] transition-colors" data-testid="button-randomize-reverb"><Dices size={14} /></button>
-            </div>
-            <div className="flex justify-around">
-              <Knob label="Decay" value={patch.reverb?.decay ?? 1.5} min={0.1} max={10} onChange={(v) => setParam('reverb', 'decay', v)} format={(v) => `${v.toFixed(1)}s`} color="#5588aa" />
-              <Knob label="Size" value={patch.reverb?.size ?? 0.5} min={0} max={1} onChange={(v) => setParam('reverb', 'size', v)} format={(v) => v.toFixed(2)} color="#5588aa" />
-              <Knob label="Mix" value={patch.reverb?.mix ?? 0} min={0} max={1} onChange={(v) => setParam('reverb', 'mix', v)} format={(v) => v.toFixed(2)} color="#5588aa" />
-            </div>
-          </div>
-
-          {/* RANDOMIZE + DICE MODE */}
+        {/* Randomize + Mixer (always visible) */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           <div className="bg-card border border-[#3a332c] rounded-sm p-4 flex flex-col justify-center items-center gap-3 panel-groove group hover:border-[#e8a030]/50 transition-colors cursor-pointer" onClick={randomizeAll} data-testid="button-randomize-all">
             <div className="flex items-center gap-3 text-xl font-bold tracking-[0.2em] text-[#e8a030] transition-all">
               <Dices size={28} />
@@ -529,7 +373,6 @@ export default function Synth() {
             </button>
           </div>
           
-          {/* MIXER + MASTER */}
           <div className="bg-card border border-[#3a332c] rounded-sm p-4 flex gap-4 panel-groove">
             <div className="flex flex-col gap-2 flex-1">
               <h3 className="text-[10px] uppercase text-[#9a8e7e] font-bold tracking-[0.2em] mb-1">Mixer</h3>
@@ -547,8 +390,8 @@ export default function Synth() {
           </div>
         </div>
 
-        {/* Keyboard */}
-        <div className="bg-card border border-[#3a332c] rounded-sm p-4 mt-auto panel-groove">
+        {/* Keyboard (always visible) */}
+        <div className="bg-card border border-[#3a332c] rounded-sm p-4 panel-groove">
           <div className="flex justify-between items-center mb-3">
             <h3 className="text-xs font-bold uppercase text-[#9a8e7e] tracking-[0.2em]">Trigger <span className="text-[10px] text-[#9a8e7e]/50 ml-2">Keys: A-K</span></h3>
             <button 
@@ -603,6 +446,186 @@ export default function Synth() {
                   </div>
                 );
               })}
+            </div>
+          </div>
+        </div>
+
+        {/* Collapsible: Oscillators & Filter */}
+        <div className="border border-[#3a332c] rounded-sm overflow-hidden">
+          <button
+            onClick={() => setOscSectionOpen(!oscSectionOpen)}
+            className="w-full flex items-center justify-between px-4 py-2.5 bg-[#2a2520] hover:bg-[#322c26] transition-colors"
+            data-testid="button-toggle-osc-section"
+          >
+            <span className="text-[11px] font-bold uppercase tracking-[0.25em] text-[#e8a030]">Oscillators & Filter</span>
+            <ChevronDown size={16} className={`text-[#e8a030] transition-transform duration-300 ${oscSectionOpen ? 'rotate-180' : ''}`} />
+          </button>
+          <div
+            className="transition-all duration-300 ease-in-out"
+            style={{ maxHeight: oscSectionOpen ? '600px' : '0px', opacity: oscSectionOpen ? 1 : 0, overflow: 'hidden' }}
+          >
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-3 p-3">
+              <div className="bg-card border border-[#3a332c] rounded-sm p-4 flex flex-col gap-3 panel-groove relative" data-testid="module-osc1">
+                <div className="absolute top-0 left-0 w-full h-[2px] bg-[#e8a030]/40"></div>
+                <div className="flex justify-between items-center">
+                  <h2 className="font-bold uppercase tracking-[0.2em] text-xs text-[#e8dcc8]">OSC 1</h2>
+                  <button onClick={() => randomizeModule('osc1')} className="text-[#9a8e7e] hover:text-[#e8a030] transition-colors" data-testid="button-randomize-osc1"><Dices size={14} /></button>
+                </div>
+                <div className="flex justify-between gap-1">
+                  {['sine', 'square', 'sawtooth', 'triangle'].map(t => (
+                    <button key={t} onClick={() => setParam('osc1', 'type', t as any)} className={`flex-1 py-1 text-[10px] uppercase rounded-sm border ${patch.osc1.type === t ? 'border-[#e8a030] text-[#e8a030] bg-[#e8a030]/10' : 'border-[#3a332c] text-[#9a8e7e] hover:border-[#5a4e40]'}`} data-testid={`button-osc1-${t}`}>{t.slice(0,3)}</button>
+                  ))}
+                </div>
+                <div className="flex justify-around">
+                  <Knob label="Freq" value={patch.osc1.frequency} min={20} max={2000} onChange={(v) => setParam('osc1', 'frequency', v)} format={(v) => `${Math.round(v)} Hz`} />
+                  <Knob label="Detune" value={patch.osc1.detune} min={-50} max={50} onChange={(v) => setParam('osc1', 'detune', v)} format={(v) => `${Math.round(v)} ct`} />
+                </div>
+              </div>
+
+              <div className="bg-card border border-[#3a332c] rounded-sm p-4 flex flex-col gap-3 panel-groove relative" data-testid="module-osc2">
+                <div className="absolute top-0 left-0 w-full h-[2px] bg-[#e8a030]/40"></div>
+                <div className="flex justify-between items-center">
+                  <h2 className="font-bold uppercase tracking-[0.2em] text-xs text-[#e8dcc8]">OSC 2</h2>
+                  <button onClick={() => randomizeModule('osc2')} className="text-[#9a8e7e] hover:text-[#e8a030] transition-colors" data-testid="button-randomize-osc2"><Dices size={14} /></button>
+                </div>
+                <div className="flex justify-between gap-1">
+                  {['sine', 'square', 'sawtooth', 'triangle'].map(t => (
+                    <button key={t} onClick={() => setParam('osc2', 'type', t as any)} className={`flex-1 py-1 text-[10px] uppercase rounded-sm border ${patch.osc2.type === t ? 'border-[#e8a030] text-[#e8a030] bg-[#e8a030]/10' : 'border-[#3a332c] text-[#9a8e7e] hover:border-[#5a4e40]'}`} data-testid={`button-osc2-${t}`}>{t.slice(0,3)}</button>
+                  ))}
+                </div>
+                <div className="flex justify-around">
+                  <Knob label="Freq" value={patch.osc2.frequency} min={20} max={2000} onChange={(v) => setParam('osc2', 'frequency', v)} format={(v) => `${Math.round(v)} Hz`} />
+                  <Knob label="Octave" value={patch.osc2.octave} min={-2} max={2} onChange={(v) => setParam('osc2', 'octave', Math.round(v))} format={(v) => `${v > 0 ? '+' : ''}${Math.round(v)}`} />
+                </div>
+              </div>
+
+              <div className="bg-card border border-[#3a332c] rounded-sm p-4 flex flex-col gap-3 panel-groove relative" data-testid="module-filter">
+                <div className="absolute top-0 left-0 w-full h-[2px] bg-[#cc8833]/40"></div>
+                <div className="flex justify-between items-center">
+                  <h2 className="font-bold uppercase tracking-[0.2em] text-xs text-[#e8dcc8]">Filter</h2>
+                  <button onClick={() => randomizeModule('filter')} className="text-[#9a8e7e] hover:text-[#cc8833] transition-colors" data-testid="button-randomize-filter"><Dices size={14} /></button>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <Knob label="Cutoff" value={patch.filter.cutoff} min={20} max={10000} onChange={(v) => setParam('filter', 'cutoff', v)} format={(v) => `${Math.round(v)}`} color="#cc8833" />
+                  <Knob label="Reso" value={patch.filter.resonance} min={0} max={20} onChange={(v) => setParam('filter', 'resonance', v)} format={(v) => v.toFixed(1)} color="#cc8833" />
+                  <Knob label="Env" value={patch.filter.envAmount} min={-1} max={1} onChange={(v) => setParam('filter', 'envAmount', v)} format={(v) => v.toFixed(2)} color="#cc8833" />
+                  <div className="flex flex-col justify-end">
+                    <select className="bg-[#1a1714] border border-[#3a332c] text-[10px] uppercase p-1 rounded-sm text-[#cc8833] w-full outline-none" value={patch.filter.type} onChange={(e) => setParam('filter', 'type', e.target.value as any)} data-testid="select-filter-type">
+                      <option value="lowpass">LPF</option>
+                      <option value="highpass">HPF</option>
+                      <option value="bandpass">BPF</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+
+              <div className="bg-card border border-[#3a332c] rounded-sm p-4 flex flex-col gap-3 panel-groove relative" data-testid="module-ampenv">
+                <div className="absolute top-0 left-0 w-full h-[2px] bg-[#cc3333]/40"></div>
+                <div className="flex justify-between items-center">
+                  <h2 className="font-bold uppercase tracking-[0.2em] text-xs text-[#e8dcc8]">Amp Env</h2>
+                  <button onClick={() => randomizeModule('ampEnv')} className="text-[#9a8e7e] hover:text-[#cc3333] transition-colors" data-testid="button-randomize-ampenv"><Dices size={14} /></button>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <Knob label="A" value={patch.ampEnv.attack} min={0} max={2} onChange={(v) => setParam('ampEnv', 'attack', v)} format={(v) => `${v.toFixed(2)}s`} color="#cc3333" />
+                  <Knob label="D" value={patch.ampEnv.decay} min={0} max={2} onChange={(v) => setParam('ampEnv', 'decay', v)} format={(v) => `${v.toFixed(2)}s`} color="#cc3333" />
+                  <Knob label="S" value={patch.ampEnv.sustain} min={0} max={1} onChange={(v) => setParam('ampEnv', 'sustain', v)} format={(v) => v.toFixed(2)} color="#cc3333" />
+                  <Knob label="R" value={patch.ampEnv.release} min={0.01} max={5} onChange={(v) => setParam('ampEnv', 'release', v)} format={(v) => `${v.toFixed(2)}s`} color="#cc3333" />
+                </div>
+              </div>
+
+              <div className="bg-card border border-[#3a332c] rounded-sm p-4 flex flex-col gap-3 panel-groove relative" data-testid="module-delay">
+                <div className="absolute top-0 left-0 w-full h-[2px] bg-[#7a6aaa]/40"></div>
+                <div className="flex justify-between items-center">
+                  <h2 className="font-bold uppercase tracking-[0.2em] text-xs text-[#e8dcc8]">Delay</h2>
+                  <button onClick={() => randomizeModule('delay')} className="text-[#9a8e7e] hover:text-[#7a6aaa] transition-colors" data-testid="button-randomize-delay"><Dices size={14} /></button>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <Knob label="Time" value={patch.delay.time} min={0} max={1.5} onChange={(v) => setParam('delay', 'time', v)} format={(v) => `${v.toFixed(2)}s`} color="#7a6aaa" />
+                  <Knob label="Fdbk" value={patch.delay.feedback} min={0} max={0.9} onChange={(v) => setParam('delay', 'feedback', v)} format={(v) => v.toFixed(2)} color="#7a6aaa" />
+                  <div className="col-span-2 flex justify-center">
+                    <Knob label="Mix" value={patch.delay.mix} min={0} max={1} onChange={(v) => setParam('delay', 'mix', v)} format={(v) => v.toFixed(2)} color="#7a6aaa" />
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Collapsible: Effects */}
+        <div className="border border-[#3a332c] rounded-sm overflow-hidden">
+          <button
+            onClick={() => setFxSectionOpen(!fxSectionOpen)}
+            className="w-full flex items-center justify-between px-4 py-2.5 bg-[#2a2520] hover:bg-[#322c26] transition-colors"
+            data-testid="button-toggle-fx-section"
+          >
+            <span className="text-[11px] font-bold uppercase tracking-[0.25em] text-[#e8a030]">Effects</span>
+            <ChevronDown size={16} className={`text-[#e8a030] transition-transform duration-300 ${fxSectionOpen ? 'rotate-180' : ''}`} />
+          </button>
+          <div
+            className="transition-all duration-300 ease-in-out"
+            style={{ maxHeight: fxSectionOpen ? '500px' : '0px', opacity: fxSectionOpen ? 1 : 0, overflow: 'hidden' }}
+          >
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3 p-3">
+              <div className="bg-card border border-[#3a332c] rounded-sm p-4 flex flex-col gap-3 panel-groove relative" data-testid="module-distortion">
+                <div className="absolute top-0 left-0 w-full h-[2px] bg-[#cc6633]/40"></div>
+                <div className="flex justify-between items-center">
+                  <h2 className="font-bold uppercase tracking-[0.2em] text-xs text-[#e8dcc8]">Distortion</h2>
+                  <button onClick={() => randomizeModule('distortion')} className="text-[#9a8e7e] hover:text-[#cc6633] transition-colors" data-testid="button-randomize-distortion"><Dices size={14} /></button>
+                </div>
+                <div className="flex justify-around">
+                  <Knob label="Drive" value={patch.distortion.amount} min={0} max={100} onChange={(v) => setParam('distortion', 'amount', v)} format={(v) => Math.round(v).toString()} color="#cc6633" />
+                  <Knob label="Mix" value={patch.distortion.mix} min={0} max={1} onChange={(v) => setParam('distortion', 'mix', v)} format={(v) => v.toFixed(2)} color="#cc6633" />
+                </div>
+                <div className="flex flex-col gap-1.5 px-1">
+                  <div className="flex justify-between items-center">
+                    <span className="text-[9px] font-mono text-[#9a8e7e] uppercase tracking-wider">Character</span>
+                    <span className="text-[9px] font-mono text-[#cc6633]" data-testid="text-distortion-character">
+                      {patch.distortion.character <= 0.33 ? 'SATURATION' : patch.distortion.character <= 0.66 ? 'HEAVY' : 'OBLITERATE'}
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min={0}
+                    max={1}
+                    step={0.01}
+                    value={patch.distortion.character}
+                    onChange={(e) => setParam('distortion', 'character', parseFloat(e.target.value))}
+                    className="w-full h-2 appearance-none bg-[#1a1714] rounded-sm cursor-pointer touch-none [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-6 [&::-webkit-slider-thumb]:h-6 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-[#cc6633] [&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:border-[#dd7744] [&::-webkit-slider-thumb]:shadow-[0_2px_4px_rgba(0,0,0,0.4)] [&::-moz-range-thumb]:w-6 [&::-moz-range-thumb]:h-6 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:bg-[#cc6633] [&::-moz-range-thumb]:border-2 [&::-moz-range-thumb]:border-[#dd7744]"
+                    data-testid="slider-distortion-character"
+                  />
+                  <div className="flex justify-between text-[7px] font-mono text-[#9a8e7e]/40">
+                    <span>SAT</span>
+                    <span>HEAVY</span>
+                    <span>OBLTR</span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="bg-card border border-[#3a332c] rounded-sm p-4 flex flex-col gap-3 panel-groove relative" data-testid="module-bitcrusher">
+                <div className="absolute top-0 left-0 w-full h-[2px] bg-[#6cba6c]/40"></div>
+                <div className="flex justify-between items-center">
+                  <h2 className="font-bold uppercase tracking-[0.2em] text-xs text-[#e8dcc8]">Bitcrusher</h2>
+                  <button onClick={() => randomizeModule('bitcrusher')} className="text-[#9a8e7e] hover:text-[#6cba6c] transition-colors" data-testid="button-randomize-bitcrusher"><Dices size={14} /></button>
+                </div>
+                <div className="flex justify-around">
+                  <Knob label="Bits" value={patch.bitcrusher.bitDepth} min={1} max={16} onChange={(v) => setParam('bitcrusher', 'bitDepth', Math.round(v))} format={(v) => Math.round(v).toString()} color="#6cba6c" />
+                  <Knob label="Crush" value={patch.bitcrusher.crush} min={1} max={40} onChange={(v) => setParam('bitcrusher', 'crush', Math.round(v))} format={(v) => `${Math.round(v)}x`} color="#6cba6c" />
+                  <Knob label="Mix" value={patch.bitcrusher.mix} min={0} max={1} onChange={(v) => setParam('bitcrusher', 'mix', v)} format={(v) => v.toFixed(2)} color="#6cba6c" />
+                </div>
+              </div>
+
+              <div className="bg-card border border-[#3a332c] rounded-sm p-4 flex flex-col gap-3 panel-groove relative" data-testid="module-reverb">
+                <div className="absolute top-0 left-0 w-full h-[2px] bg-[#5588aa]/40"></div>
+                <div className="flex justify-between items-center">
+                  <h2 className="font-bold uppercase tracking-[0.2em] text-xs text-[#e8dcc8]">Reverb</h2>
+                  <button onClick={() => randomizeModule('reverb')} className="text-[#9a8e7e] hover:text-[#5588aa] transition-colors" data-testid="button-randomize-reverb"><Dices size={14} /></button>
+                </div>
+                <div className="flex justify-around">
+                  <Knob label="Decay" value={patch.reverb?.decay ?? 1.5} min={0.1} max={10} onChange={(v) => setParam('reverb', 'decay', v)} format={(v) => `${v.toFixed(1)}s`} color="#5588aa" />
+                  <Knob label="Size" value={patch.reverb?.size ?? 0.5} min={0} max={1} onChange={(v) => setParam('reverb', 'size', v)} format={(v) => v.toFixed(2)} color="#5588aa" />
+                  <Knob label="Mix" value={patch.reverb?.mix ?? 0} min={0} max={1} onChange={(v) => setParam('reverb', 'mix', v)} format={(v) => v.toFixed(2)} color="#5588aa" />
+                </div>
+              </div>
             </div>
           </div>
         </div>
