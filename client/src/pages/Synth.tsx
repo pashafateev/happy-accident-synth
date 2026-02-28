@@ -283,47 +283,47 @@ export default function Synth() {
             <h1 className="text-lg md:text-2xl font-bold tracking-[0.3em] uppercase text-[#e8dcc8]" data-testid="text-app-title">SemiMod</h1>
             <span className="text-[9px] tracking-widest text-[#9a8e7e] uppercase hidden lg:inline ml-2">programmable voice</span>
           </div>
-          <div className="flex gap-1.5 items-center overflow-x-auto scrollbar-hide">
+          <div className="flex gap-1.5 items-center">
             <button
               onClick={(e) => { e.stopPropagation(); setIsFlipped(!isFlipped); }}
-              className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-sm text-[10px] font-bold uppercase tracking-wider transition-colors whitespace-nowrap ${isFlipped ? 'bg-[#e8a030] text-[#1a1714]' : 'bg-[#3a332c] text-[#9a8e7e] hover:text-[#e8dcc8] hover:bg-[#4a3f35]'}`}
+              className={`flex items-center justify-center w-9 h-9 rounded-sm transition-colors ${isFlipped ? 'bg-[#e8a030] text-[#1a1714]' : 'bg-[#3a332c] text-[#9a8e7e] hover:text-[#e8dcc8] hover:bg-[#4a3f35]'}`}
               data-testid="button-flip"
+              title={isFlipped ? 'Front' : 'Back'}
             >
-              <RotateCcw size={12} />
-              {isFlipped ? 'FRONT' : 'BACK'}
+              <RotateCcw size={18} />
             </button>
             <button
               onClick={(e) => { e.stopPropagation(); handleConnectMidi(); }}
-              className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-sm text-[10px] font-bold uppercase tracking-wider transition-colors whitespace-nowrap ${midiConnected ? 'bg-[#6cba6c] text-[#1a1714]' : 'bg-[#3a332c] text-[#9a8e7e] hover:text-[#e8dcc8] hover:bg-[#4a3f35]'}`}
+              className={`flex items-center justify-center w-9 h-9 rounded-sm transition-colors ${midiConnected ? 'bg-[#6cba6c] text-[#1a1714]' : 'bg-[#3a332c] text-[#9a8e7e] hover:text-[#e8dcc8] hover:bg-[#4a3f35]'}`}
               data-testid="button-midi"
+              title="MIDI"
             >
-              <Usb size={12} />
-              MIDI
+              <Usb size={18} />
             </button>
             <button
               onClick={(e) => { e.stopPropagation(); setShowSaveDialog(true); }}
-              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-sm text-[10px] font-bold uppercase tracking-wider bg-[#3a332c] text-[#9a8e7e] hover:text-[#e8dcc8] hover:bg-[#4a3f35] transition-colors whitespace-nowrap"
+              className="flex items-center justify-center w-9 h-9 rounded-sm bg-[#3a332c] text-[#9a8e7e] hover:text-[#e8dcc8] hover:bg-[#4a3f35] transition-colors"
               data-testid="button-save-patch"
+              title="Save"
             >
-              <Save size={12} />
-              SAVE
+              <Save size={18} />
             </button>
             <button
               onClick={(e) => { e.stopPropagation(); setShowLoadDialog(true); }}
-              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-sm text-[10px] font-bold uppercase tracking-wider bg-[#3a332c] text-[#9a8e7e] hover:text-[#e8dcc8] hover:bg-[#4a3f35] transition-colors whitespace-nowrap"
+              className="flex items-center justify-center w-9 h-9 rounded-sm bg-[#3a332c] text-[#9a8e7e] hover:text-[#e8dcc8] hover:bg-[#4a3f35] transition-colors"
               data-testid="button-load-patch"
+              title="Load"
             >
-              <FolderOpen size={12} />
-              LOAD
+              <FolderOpen size={18} />
             </button>
             <button 
               onClick={handleToggleRecord}
               disabled={isProcessing}
-              className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-sm text-[10px] font-bold uppercase tracking-wider transition-colors whitespace-nowrap ${isRecording ? 'bg-[#cc3333] text-white animate-pulse' : 'bg-[#3a332c] text-[#9a8e7e] hover:text-[#e8dcc8] hover:bg-[#4a3f35]'} ${isProcessing ? 'opacity-50 cursor-not-allowed' : ''}`}
+              className={`flex items-center justify-center w-9 h-9 rounded-sm transition-colors ${isRecording ? 'bg-[#cc3333] text-white animate-pulse' : 'bg-[#3a332c] text-[#9a8e7e] hover:text-[#e8dcc8] hover:bg-[#4a3f35]'} ${isProcessing ? 'opacity-50 cursor-not-allowed' : ''}`}
               data-testid="button-record"
+              title={isProcessing ? 'Processing' : isRecording ? 'Stop' : 'Record'}
             >
-              {isProcessing ? <div className="w-3 h-3 border-2 border-[#e8a030] border-t-transparent rounded-full animate-spin"></div> : isRecording ? <Square size={12} className="fill-white" /> : <Circle size={12} className="text-[#cc3333] fill-[#cc3333]" />}
-              {isProcessing ? 'WAIT' : isRecording ? 'STOP' : 'REC'}
+              {isProcessing ? <div className="w-4 h-4 border-2 border-[#e8a030] border-t-transparent rounded-full animate-spin"></div> : isRecording ? <Square size={16} className="fill-white" /> : <Circle size={16} className="text-[#cc3333] fill-[#cc3333]" />}
             </button>
           </div>
         </div>
