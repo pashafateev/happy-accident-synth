@@ -6,7 +6,7 @@ A web-based synthesizer that generates creative sounds with randomized parameter
 ## Tech Stack
 - **Frontend**: React + Tailwind CSS + Zustand (state management)
 - **Backend**: Express.js
-- **Database**: PostgreSQL via Drizzle ORM (Neon driver)
+- **Database**: PostgreSQL via Drizzle ORM (`drizzle-orm/node-postgres` with `pg` Pool)
 - **Audio**: Web Audio API (native browser)
 - **Recording**: MediaRecorder API with client-side WAV export
 - **Build**: Vite
@@ -16,19 +16,45 @@ A web-based synthesizer that generates creative sounds with randomized parameter
 ### Signal Chain
 ```
 [OSC 1] ──┐
-           ├──► [MIXER] ──► [FILTER] ──► [AMP ENV] ──► [DELAY] ──► [MASTER OUT]
-[OSC 2] ──┘                                                            │
-[NOISE] ──┘                                                       [RECORDER]
+           ├──► [MIXER] ──► [FILTER] ──► [AMP ENV] ──► [DISTORTION] ──► [BITCRUSHER] ──► [DELAY] ──► [MASTER OUT]
+[OSC 2] ──┘                                                                                              │
+[NOISE] ──┘                                                                                         [RECORDER]
+```
+
+### Modulation System
+- **LFO 1**: Persistent OscillatorNode (sine/triangle/square/sawtooth), sampled via AnalyserNode (fftSize=32)
+- **ENV 1**: Filter envelope ADSR shape tracked in rAF loop, with selectable curve (linear/exponential/logarithmic)
+- **Mod Matrix**: Source × target grid, 14 targets across filter/osc/mixer/distortion/delay modules
+- **Application**: `requestAnimationFrame` loop applies modulation offsets to Audio API parameters in real-time
+- **Frequency modulation**: Uses ratio-based approach relative to currently playing note (not patch default)
+- **Flip Animation**: CSS 3D `rotateY(180deg)` with `preserve-3d` — BACK button flips synth to reveal ModMatrix
+
+### Patch Data Model
+```typescript
+Patch {
+  osc1, osc2: OscParams (type, frequency, detune, octave)
+  mixer: MixerParams (osc1Level, osc2Level, noiseLevel)
+  filter: FilterParams (type, cutoff, resonance, envAmount)
+  filterEnv, ampEnv: ADSRParams (attack, decay, sustain, release)
+  delay: DelayParams (time, feedback, mix)
+  distortion: DistortionParams (amount, character, mix)
+  bitcrusher: BitcrusherParams (bitDepth, crush, mix)
+  master: MasterParams (volume — locked at 0.8 during randomization)
+  lfo1: LFOParams (rate, shape)
+  modEnv: ModEnvParams (shape: linear | exponential | logarithmic)
+  modMatrix: ModRouting[] (source, target, amount)
+}
 ```
 
 ### Key Files
-- `client/src/store/synthStore.ts` — Zustand store with patch state, randomization engine
-- `client/src/engine/AudioEngine.ts` — Web Audio API graph, note on/off, recording
+- `client/src/store/synthStore.ts` — Zustand store with patch state, randomization engine, mod matrix types
+- `client/src/engine/AudioEngine.ts` — Web Audio API graph, note on/off, recording, LFO, mod routing
 - `client/src/components/Knob.tsx` — Reusable SVG knob component (drag to rotate)
-- `client/src/pages/Synth.tsx` — Main synthesizer page
+- `client/src/components/ModMatrix.tsx` — Modulation matrix UI with source × target grid, LFO/ENV controls
+- `client/src/pages/Synth.tsx` — Main synthesizer page with flip animation
 - `client/src/utils/wavExport.ts` — Client-side AudioBuffer to WAV conversion
 - `shared/schema.ts` — Drizzle schema for saved patches
-- `server/db.ts` — Neon/Drizzle database connection
+- `server/db.ts` — PostgreSQL/Drizzle database connection
 - `server/storage.ts` — Database storage interface (CRUD for patches)
 - `server/routes.ts` — API routes for patch save/load/delete
 
@@ -42,11 +68,19 @@ A web-based synthesizer that generates creative sounds with randomized parameter
 - `patches` table: `id` (UUID), `name` (text), `data` (jsonb), `created_at` (timestamp)
 
 ## Design
-- Dark theme with neon cyan (#00f0ff) accent
+- Dark cyberpunk theme: bg #0f1115, primary #00f0ff
 - Space Mono monospace typography
+- Per-module accent colors (orange distortion, green bitcrusher, purple envelope)
 - Hardware synth aesthetic with SVG knob controls
+- Flip animation reveals mod matrix on back panel
+
+## Effects Details
+- **Distortion character**: 0=Saturation (tanh), 0.5=Heavy (fold+power), 1.0=Obliterate (wavefolding + sine)
+- **Bitcrusher**: ScriptProcessorNode with `(2048, 2, 2)` — stereo channels; `_bitDepthValue` and `_sampleRateReduction` are instance properties
+- **Dice modes**: Conservative (±15%), Moderate (±50%), Chaotic (full random)
+- **Master volume**: Fixed at 0.8 in all randomize modes; octave excluded from randomization
 
 ## Phase Status
 - Phase 1 (MVP): Complete — synth engine, modules, keyboard, recording, WAV export, patch save/load
-- Phase 2: Complete — MIDI input, dice modes (conservative/moderate/chaotic), distortion, bitcrusher, computer keyboard mapping (A-K)
-- Phase 3: Pending — AI-suggested patches
+- Phase 2: Complete — MIDI input, dice modes, distortion, bitcrusher, computer keyboard mapping
+- Phase 3: Complete — Modulation matrix with LFO/ENV routing, flip animation, envelope shape selector

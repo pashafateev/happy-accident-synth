@@ -50,10 +50,15 @@ export interface MasterParams {
 }
 
 export type LFOShape = 'sine' | 'square' | 'triangle' | 'sawtooth';
+export type EnvShape = 'linear' | 'exponential' | 'logarithmic';
 
 export interface LFOParams {
   rate: number;
   shape: LFOShape;
+}
+
+export interface ModEnvParams {
+  shape: EnvShape;
 }
 
 export type ModSource = 'lfo1' | 'env1';
@@ -98,6 +103,7 @@ export interface Patch {
   bitcrusher: BitcrusherParams;
   master: MasterParams;
   lfo1: LFOParams;
+  modEnv: ModEnvParams;
   modMatrix: ModRouting[];
 }
 
@@ -115,6 +121,7 @@ export const defaultPatch: Patch = {
   bitcrusher: { bitDepth: 16, crush: 1, mix: 0 },
   master: { volume: 0.8 },
   lfo1: { rate: 2, shape: 'sine' },
+  modEnv: { shape: 'exponential' },
   modMatrix: [],
 };
 
@@ -218,6 +225,7 @@ export const generateRandomPatch = (mode: DiceMode = 'chaotic', currentPatch?: P
       bitcrusher: { ...currentPatch.bitcrusher, ...deviateModule(currentPatch.bitcrusher, 'bitcrusher', intensity) },
       master: currentPatch.master,
       lfo1: { ...currentPatch.lfo1, ...deviateModule(currentPatch.lfo1, 'lfo1', intensity) } as LFOParams,
+      modEnv: currentPatch.modEnv || { shape: 'exponential' },
       modMatrix: generateRandomModMatrix(intensity, currentPatch.modMatrix),
     } as Patch;
   }
@@ -281,6 +289,9 @@ export const generateRandomPatch = (mode: DiceMode = 'chaotic', currentPatch?: P
     lfo1: {
       rate: 0.1 + Math.random() * 15,
       shape: lfoShapes[Math.floor(Math.random() * lfoShapes.length)],
+    },
+    modEnv: {
+      shape: (['linear', 'exponential', 'logarithmic'] as EnvShape[])[Math.floor(Math.random() * 3)],
     },
     modMatrix: generateRandomModMatrix(1),
   };
@@ -347,6 +358,11 @@ export const useSynthStore = create<SynthStore>((set, get) => ({
           ...deviateModule(patch.lfo1, 'lfo1', intensity),
           shape: randomizeStringParam(patch.lfo1.shape, lfoShapes, intensity),
         } as LFOParams,
+        modEnv: {
+          shape: Math.random() < intensity * 0.3
+            ? (['linear', 'exponential', 'logarithmic'] as EnvShape[])[Math.floor(Math.random() * 3)]
+            : (patch.modEnv?.shape || 'exponential'),
+        },
       }
     });
   },

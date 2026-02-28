@@ -234,12 +234,21 @@ export class AudioEngine {
         const p = this.currentPatch;
         const elapsed = this.ctx.currentTime - this.noteOnTime;
         const { attack, decay, sustain, release } = p.filterEnv;
+        const envShape = p.modEnv?.shape || 'exponential';
+        let rawEnv: number;
         if (elapsed < attack) {
-          this.envValue = elapsed / attack;
+          rawEnv = attack > 0 ? elapsed / attack : 1;
         } else if (elapsed < attack + decay) {
-          this.envValue = 1 - ((elapsed - attack) / decay) * (1 - sustain);
+          rawEnv = 1 - ((elapsed - attack) / decay) * (1 - sustain);
         } else {
-          this.envValue = sustain;
+          rawEnv = sustain;
+        }
+        if (envShape === 'exponential') {
+          this.envValue = rawEnv * rawEnv;
+        } else if (envShape === 'logarithmic') {
+          this.envValue = Math.sqrt(rawEnv);
+        } else {
+          this.envValue = rawEnv;
         }
       } else {
         this.envValue *= 0.95;
