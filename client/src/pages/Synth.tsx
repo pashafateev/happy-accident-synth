@@ -355,7 +355,7 @@ export default function Synth() {
           {/* FRONT FACE */}
           <main
             className="flex flex-col gap-4 w-full"
-            style={{ backfaceVisibility: 'hidden' }}
+            style={{ backfaceVisibility: 'hidden', visibility: isFlipped ? 'hidden' : 'visible' }}
           >
         {/* Randomize + Mixer (always visible) */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
