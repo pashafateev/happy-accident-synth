@@ -150,6 +150,7 @@ export class AudioEngine {
 
   loopBuffer: AudioBuffer | null = null;
   loopSource: AudioBufferSourceNode | null = null;
+  private loopOverdubSource: AudioBufferSourceNode | null = null;
   private loopRecordProcessor: ScriptProcessorNode | null = null;
   private loopRecordBuffers: Float32Array[] = [];
   private loopRecordSampleCount: number = 0;
@@ -626,6 +627,9 @@ export class AudioEngine {
   startLoopRecord(bars: number, bpm: number) {
     this.init();
     if (!this.ctx) return;
+
+    this.stopLoop();
+
     const loopDuration = bars * (4 * 60 / bpm);
     const sampleRate = this.ctx.sampleRate;
     this.loopRecordMaxSamples = Math.ceil(loopDuration * sampleRate);
@@ -677,10 +681,19 @@ export class AudioEngine {
       this.loopMonitorGain.gain.value = 1;
       this.loopMonitorGain.connect(this.ctx.destination);
     }
-    this.loopSource = this.ctx.createBufferSource();
-    this.loopSource.buffer = this.loopBuffer;
-    this.loopSource.connect(this.loopMonitorGain);
-    this.loopSource.start();
+    this.stopOverdubSource();
+    this.loopOverdubSource = this.ctx.createBufferSource();
+    this.loopOverdubSource.buffer = this.loopBuffer;
+    this.loopOverdubSource.connect(this.loopMonitorGain);
+    this.loopOverdubSource.start();
+  }
+
+  private stopOverdubSource() {
+    if (this.loopOverdubSource) {
+      try { this.loopOverdubSource.stop(); } catch {}
+      try { this.loopOverdubSource.disconnect(); } catch {}
+      this.loopOverdubSource = null;
+    }
   }
 
   private finishLoopRecord() {
@@ -692,11 +705,7 @@ export class AudioEngine {
       try { this.loopRecordProcessor.disconnect(); } catch {}
       this.loopRecordProcessor = null;
     }
-    if (this.loopSource) {
-      try { this.loopSource.stop(); } catch {}
-      try { this.loopSource.disconnect(); } catch {}
-      this.loopSource = null;
-    }
+    this.stopOverdubSource();
 
     const sampleRate = this.ctx.sampleRate;
     const totalSamples = this.loopRecordSampleCount;

@@ -81,9 +81,10 @@ export const Sequencer: React.FC = () => {
       }
       audioEngine.onLoopRecordDone = null;
     };
+    setIsLoopPlaying(false);
     audioEngine.startLoopRecord(loopBars, bpm);
     setIsLoopRecording(true);
-  }, [isLoopRecording, isPlaying, bpm, steps, swing, loopBars, loopLayers, setIsLoopRecording, setHasLoop, setLoopLayers, setLoopBarLength, setIsPlaying, setCurrentStep]);
+  }, [isLoopRecording, isPlaying, bpm, steps, swing, loopBars, loopLayers, setIsLoopRecording, setIsLoopPlaying, setHasLoop, setLoopLayers, setLoopBarLength, setIsPlaying, setCurrentStep]);
 
   const handleLoopPlay = useCallback(() => {
     if (isLoopPlaying) {
