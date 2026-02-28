@@ -19,6 +19,10 @@ export class AudioEngine {
   
   ampEnv: GainNode | null = null;
   
+  mediaDestination: MediaStreamAudioDestinationNode | null = null;
+  recorder: MediaRecorder | null = null;
+  recordedChunks: Blob[] = [];
+  
   currentPatch: Patch = defaultPatch;
   isPlaying = false;
   
@@ -27,6 +31,9 @@ export class AudioEngine {
     this.ctx = new (window.AudioContext || (window as any).webkitAudioContext)();
     this.masterGain = this.ctx.createGain();
     this.masterGain.connect(this.ctx.destination);
+    
+    this.mediaDestination = this.ctx.createMediaStreamDestination();
+    this.masterGain.connect(this.mediaDestination);
     
     this.filter = this.ctx.createBiquadFilter();
     this.ampEnv = this.ctx.createGain();
@@ -49,6 +56,27 @@ export class AudioEngine {
     
     this.dryMix.connect(this.masterGain);
     this.delayMix.connect(this.masterGain);
+  }
+  
+  startRecording() {
+    if (!this.mediaDestination) return;
+    this.recordedChunks = [];
+    this.recorder = new MediaRecorder(this.mediaDestination.stream);
+    this.recorder.ondataavailable = (e) => {
+      if (e.data.size > 0) this.recordedChunks.push(e.data);
+    };
+    this.recorder.start();
+  }
+
+  stopRecording(): Promise<Blob> {
+    return new Promise((resolve) => {
+      if (!this.recorder) return resolve(new Blob());
+      this.recorder.onstop = () => {
+        const blob = new Blob(this.recordedChunks, { type: 'audio/webm' });
+        resolve(blob);
+      };
+      this.recorder.stop();
+    });
   }
   
   updatePatch(patch: Patch) {

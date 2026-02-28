@@ -1,8 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { useSynthStore } from "../store/synthStore";
 import { audioEngine } from "../engine/AudioEngine";
 import { Knob } from "../components/Knob";
-import { Dices, Play, Square, Circle } from "lucide-react";
+import { Dices, Play, Square, Circle, Download } from "lucide-react";
+import { audioBufferToWav } from "../utils/wavExport";
 
 export default function Synth() {
   const patch = useSynthStore(state => state.patch);
@@ -13,6 +14,10 @@ export default function Synth() {
   const [isPlaying, setIsPlaying] = useState(false);
   const [activeNote, setActiveNote] = useState<number | null>(null);
   const [isAudioInitialized, setIsAudioInitialized] = useState(false);
+  
+  const [isRecording, setIsRecording] = useState(false);
+  const [isProcessing, setIsProcessing] = useState(false);
+  const maxRecordingTimeout = useRef<number | null>(null);
 
   useEffect(() => {
     if (isAudioInitialized) {
@@ -52,6 +57,48 @@ export default function Synth() {
     setIsPlaying(false);
   };
 
+  const handleToggleRecord = async () => {
+    handleStartAudio();
+    if (isRecording) {
+      setIsRecording(false);
+      setIsProcessing(true);
+      if (maxRecordingTimeout.current) clearTimeout(maxRecordingTimeout.current);
+      
+      const blob = await audioEngine.stopRecording();
+      const arrayBuffer = await blob.arrayBuffer();
+      
+      // Decode WebM audio via AudioContext
+      const ctx = audioEngine.ctx!;
+      const audioBuffer = await ctx.decodeAudioData(arrayBuffer);
+      
+      // Convert to WAV
+      const wavBuffer = audioBufferToWav(audioBuffer);
+      const wavBlob = new Blob([wavBuffer], { type: 'audio/wav' });
+      
+      // Download
+      const url = URL.createObjectURL(wavBlob);
+      const a = document.createElement('a');
+      a.style.display = 'none';
+      a.href = url;
+      a.download = `semimod-patch-${new Date().getTime()}.wav`;
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => {
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      }, 100);
+      
+      setIsProcessing(false);
+    } else {
+      setIsRecording(true);
+      audioEngine.startRecording();
+      // Auto-stop after 30 seconds
+      maxRecordingTimeout.current = window.setTimeout(() => {
+        handleToggleRecord();
+      }, 30000);
+    }
+  };
+
   const keys = [
     { note: 'C4', freq: 261.63, isBlack: false },
     { note: 'C#4', freq: 277.18, isBlack: true },
@@ -78,9 +125,23 @@ export default function Synth() {
           <h1 className="text-2xl font-bold tracking-widest uppercase text-primary drop-shadow-[0_0_10px_rgba(0,240,255,0.5)]">SemiMod</h1>
         </div>
         <div className="flex gap-4">
-          <button className="flex items-center gap-2 bg-card border border-border px-4 py-2 rounded text-sm hover:border-primary/50 transition-colors">
-            <Circle size={14} className="text-destructive fill-destructive" />
-            RECORD
+          <button 
+            onClick={handleToggleRecord}
+            disabled={isProcessing}
+            className={`flex items-center gap-2 bg-card border px-4 py-2 rounded text-sm transition-colors ${
+              isRecording 
+                ? 'border-destructive text-destructive animate-pulse' 
+                : 'border-border hover:border-primary/50 text-muted-foreground hover:text-foreground'
+            } ${isProcessing ? 'opacity-50 cursor-not-allowed' : ''}`}
+          >
+            {isProcessing ? (
+              <div className="w-3 h-3 border-2 border-primary border-t-transparent rounded-full animate-spin"></div>
+            ) : isRecording ? (
+              <Square size={14} className="fill-destructive" />
+            ) : (
+              <Circle size={14} className="text-destructive fill-destructive" />
+            )}
+            {isProcessing ? 'PROCESSING...' : isRecording ? 'STOP RECORDING' : 'RECORD'}
           </button>
         </div>
       </header>
