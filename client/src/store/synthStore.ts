@@ -78,8 +78,8 @@ export const defaultPatch: Patch = {
 };
 
 const paramRanges: Record<string, Record<string, [number, number]>> = {
-  osc1: { frequency: [20, 2000], detune: [-50, 50], octave: [-2, 2] },
-  osc2: { frequency: [20, 2000], detune: [-50, 50], octave: [-2, 2] },
+  osc1: { frequency: [20, 2000], detune: [-50, 50] },
+  osc2: { frequency: [20, 2000], detune: [-50, 50] },
   mixer: { osc1Level: [0, 1], osc2Level: [0, 1], noiseLevel: [0, 1] },
   filter: { cutoff: [20, 10000], resonance: [0, 20], envAmount: [-1, 1] },
   filterEnv: { attack: [0, 2], decay: [0, 2], sustain: [0, 1], release: [0, 3] },
@@ -156,13 +156,13 @@ export const generateRandomPatch = (mode: DiceMode = 'chaotic', currentPatch?: P
       type: randType(),
       frequency: 50 * Math.pow(2, Math.random() * 6),
       detune: (Math.random() - 0.5) * 40,
-      octave: Math.floor(Math.random() * 5) - 2,
+      octave: currentPatch?.osc1.octave ?? 0,
     },
     osc2: {
       type: randType(),
       frequency: 50 * Math.pow(2, Math.random() * 6),
       detune: (Math.random() - 0.5) * 40,
-      octave: Math.floor(Math.random() * 5) - 2,
+      octave: currentPatch?.osc2.octave ?? 0,
     },
     mixer: {
       osc1Level: Math.random(),
