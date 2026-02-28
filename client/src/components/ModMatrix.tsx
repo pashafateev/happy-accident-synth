@@ -1,7 +1,8 @@
 import React, { useState, useCallback, useEffect } from 'react';
 import { useSynthStore, MOD_TARGETS, MOD_SOURCES, type ModSource, type LFOShape, type EnvShape } from '../store/synthStore';
-import { Dices } from 'lucide-react';
+import { Dices, X } from 'lucide-react';
 import { audioEngine } from '../engine/AudioEngine';
+import { Knob } from './Knob';
 
 const lfoShapes: { id: LFOShape; label: string }[] = [
   { id: 'sine', label: 'SIN' },
@@ -41,6 +42,17 @@ function amountToGlow(amount: number): string {
   return `0 0 ${4 + intensity * 8}px rgba(255, 107, 53, ${intensity * 0.6})`;
 }
 
+function getTargetLabel(targetId: string): string {
+  const t = MOD_TARGETS.find(t => t.id === targetId);
+  if (!t) return targetId;
+  return `${t.group} > ${t.label}`;
+}
+
+function getSourceLabel(sourceId: string): string {
+  const s = MOD_SOURCES.find(s => s.id === sourceId);
+  return s ? s.label : sourceId;
+}
+
 export const ModMatrix: React.FC = () => {
   const patch = useSynthStore(state => state.patch);
   const setParam = useSynthStore(state => state.setParam);
@@ -69,6 +81,12 @@ export const ModMatrix: React.FC = () => {
     setModRouting(source, target, 0);
     setEditingCell(null);
   }, [setModRouting]);
+
+  const editingAmount = editingCell
+    ? getRoutingAmount(patch.modMatrix, editingCell.source, editingCell.target)
+    : 0;
+
+  const modEnv = patch.modEnv || { attack: 0.01, decay: 0.4, sustain: 0.3, release: 0.8, shape: 'exponential' as EnvShape };
 
   return (
     <div className="flex flex-col gap-4 h-full">
@@ -128,27 +146,68 @@ export const ModMatrix: React.FC = () => {
           </div>
         </div>
 
-        <div className="bg-card border border-[#b44dff]/30 rounded-lg p-3 min-w-[160px]">
+        <div className="bg-card border border-[#b44dff]/30 rounded-lg p-3 flex-1 min-w-[260px]">
           <div className="flex justify-between items-center mb-2">
-            <span className="text-[10px] font-mono text-[#b44dff] uppercase tracking-wider">ENV 1 CURVE</span>
+            <span className="text-[10px] font-mono text-[#b44dff] uppercase tracking-wider">ENV 1</span>
+            <div className="flex gap-1">
+              {envShapes.map(s => (
+                <button
+                  key={s.id}
+                  onClick={() => setParam('modEnv', 'shape' as any, s.id)}
+                  className={`px-1.5 py-0.5 text-[8px] font-mono rounded border transition-all ${
+                    modEnv.shape === s.id
+                      ? 'bg-[#b44dff]/20 border-[#b44dff] text-[#b44dff]'
+                      : 'bg-background border-border text-muted-foreground hover:border-[#b44dff]/30'
+                  }`}
+                  data-testid={`button-env-shape-${s.id}`}
+                >
+                  {s.label}
+                </button>
+              ))}
+            </div>
           </div>
-          <div className="flex gap-1">
-            {envShapes.map(s => (
-              <button
-                key={s.id}
-                onClick={() => setParam('modEnv', 'shape' as any, s.id)}
-                className={`px-3 py-1.5 text-[9px] font-mono rounded border transition-all ${
-                  (patch.modEnv?.shape || 'exponential') === s.id
-                    ? 'bg-[#b44dff]/20 border-[#b44dff] text-[#b44dff] shadow-[0_0_8px_rgba(180,77,255,0.3)]'
-                    : 'bg-background border-border text-muted-foreground hover:border-[#b44dff]/30'
-                }`}
-                data-testid={`button-env-shape-${s.id}`}
-              >
-                {s.label}
-              </button>
-            ))}
+          <div className="flex items-end justify-around gap-2">
+            <Knob
+              label="A"
+              value={modEnv.attack}
+              min={0}
+              max={2}
+              onChange={(v) => setParam('modEnv', 'attack' as any, v)}
+              size={40}
+              color="#b44dff"
+              data-testid="knob-modenv-attack"
+            />
+            <Knob
+              label="D"
+              value={modEnv.decay}
+              min={0}
+              max={2}
+              onChange={(v) => setParam('modEnv', 'decay' as any, v)}
+              size={40}
+              color="#b44dff"
+              data-testid="knob-modenv-decay"
+            />
+            <Knob
+              label="S"
+              value={modEnv.sustain}
+              min={0}
+              max={1}
+              onChange={(v) => setParam('modEnv', 'sustain' as any, v)}
+              size={40}
+              color="#b44dff"
+              data-testid="knob-modenv-sustain"
+            />
+            <Knob
+              label="R"
+              value={modEnv.release}
+              min={0}
+              max={3}
+              onChange={(v) => setParam('modEnv', 'release' as any, v)}
+              size={40}
+              color="#b44dff"
+              data-testid="knob-modenv-release"
+            />
           </div>
-          <span className="text-[8px] font-mono text-muted-foreground/50 mt-1.5 block">Affects mod envelope response</span>
         </div>
       </div>
 
@@ -184,51 +243,30 @@ export const ModMatrix: React.FC = () => {
                 </td>
                 {MOD_TARGETS.map(target => {
                   const amount = getRoutingAmount(patch.modMatrix, source.id, target.id);
-                  const isEditing = editingCell?.source === source.id && editingCell?.target === target.id;
                   const isActive = Math.abs(amount) > 0.01;
                   const hasModActivity = modActivity[target.id] !== undefined && isActive;
 
                   return (
                     <td key={target.id} className="p-1 text-center">
-                      {isEditing ? (
-                        <div className="flex flex-col items-center gap-1 p-2 bg-background rounded border border-primary/50 min-w-[80px]">
-                          <input
-                            type="range"
-                            min={-1}
-                            max={1}
-                            step={0.05}
-                            value={amount}
-                            onChange={(e) => handleAmountChange(source.id, target.id, parseFloat(e.target.value))}
-                            className="w-full h-2 appearance-none bg-[#1e2128] rounded-full cursor-pointer touch-none [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-5 [&::-webkit-slider-thumb]:h-5 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-primary [&::-moz-range-thumb]:w-5 [&::-moz-range-thumb]:h-5 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:bg-primary [&::-moz-range-thumb]:border-0"
-                            autoFocus
-                          />
-                          <div className="flex gap-2 items-center">
-                            <span className="text-[9px] font-mono text-primary">{amount > 0 ? '+' : ''}{amount.toFixed(2)}</span>
-                            <button onClick={() => handleClearCell(source.id, target.id)} className="text-[9px] font-mono text-red-400 hover:text-red-300 px-1">CLR</button>
-                            <button onClick={() => setEditingCell(null)} className="text-[9px] font-mono text-muted-foreground hover:text-foreground px-1">OK</button>
-                          </div>
-                        </div>
-                      ) : (
-                        <button
-                          onClick={() => handleCellClick(source.id, target.id)}
-                          className={`w-full aspect-square min-w-[44px] min-h-[44px] rounded border transition-all duration-150 flex items-center justify-center ${
-                            isActive
-                              ? 'border-primary/40'
-                              : 'border-border/30 hover:border-primary/20'
-                          }`}
-                          style={{
-                            backgroundColor: amountToColor(amount),
-                            boxShadow: hasModActivity ? amountToGlow(amount) : 'none',
-                          }}
-                          data-testid={`mod-cell-${source.id}-${target.id.replace('.', '-')}`}
-                        >
-                          {isActive && (
-                            <span className="text-[9px] font-mono font-bold" style={{ color: amount > 0 ? '#00f0ff' : '#ff6b35' }}>
-                              {amount > 0 ? '+' : ''}{(amount * 100).toFixed(0)}
-                            </span>
-                          )}
-                        </button>
-                      )}
+                      <button
+                        onClick={() => handleCellClick(source.id, target.id)}
+                        className={`w-full aspect-square min-w-[44px] min-h-[44px] rounded border transition-all duration-150 flex items-center justify-center ${
+                          isActive
+                            ? 'border-primary/40'
+                            : 'border-border/30 hover:border-primary/20'
+                        }`}
+                        style={{
+                          backgroundColor: amountToColor(amount),
+                          boxShadow: hasModActivity ? amountToGlow(amount) : 'none',
+                        }}
+                        data-testid={`mod-cell-${source.id}-${target.id.replace('.', '-')}`}
+                      >
+                        {isActive && (
+                          <span className="text-[9px] font-mono font-bold" style={{ color: amount > 0 ? '#00f0ff' : '#ff6b35' }}>
+                            {amount > 0 ? '+' : ''}{(amount * 100).toFixed(0)}
+                          </span>
+                        )}
+                      </button>
                     </td>
                   );
                 })}
@@ -241,8 +279,79 @@ export const ModMatrix: React.FC = () => {
       <div className="flex gap-4 text-[9px] font-mono text-muted-foreground/50 justify-center">
         <span><span className="inline-block w-3 h-3 rounded-sm bg-[rgba(0,240,255,0.5)] mr-1 align-middle"></span> Positive</span>
         <span><span className="inline-block w-3 h-3 rounded-sm bg-[rgba(255,107,53,0.5)] mr-1 align-middle"></span> Negative</span>
-        <span>Tap cell to edit amount</span>
+        <span>Tap cell to edit</span>
       </div>
+
+      {editingCell && (
+        <div
+          className="fixed inset-0 bg-black/70 flex items-center justify-center z-[100]"
+          onClick={() => setEditingCell(null)}
+          data-testid="modal-cell-editor"
+        >
+          <div
+            className="bg-card border border-primary/40 rounded-xl p-6 w-[320px] max-w-[90vw] shadow-[0_0_30px_rgba(0,240,255,0.15)]"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex justify-between items-center mb-5">
+              <div>
+                <div className="text-xs font-mono text-primary uppercase tracking-widest">{getSourceLabel(editingCell.source)}</div>
+                <div className="text-[10px] font-mono text-muted-foreground mt-0.5">{getTargetLabel(editingCell.target)}</div>
+              </div>
+              <button
+                onClick={() => setEditingCell(null)}
+                className="text-muted-foreground hover:text-foreground p-1"
+                data-testid="button-close-cell-editor"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="mb-6">
+              <div className="flex justify-between items-center mb-2">
+                <span className="text-[10px] font-mono text-muted-foreground uppercase">Amount</span>
+                <span
+                  className="text-sm font-mono font-bold"
+                  style={{ color: editingAmount > 0 ? '#00f0ff' : editingAmount < 0 ? '#ff6b35' : '#888' }}
+                >
+                  {editingAmount > 0 ? '+' : ''}{editingAmount.toFixed(2)}
+                </span>
+              </div>
+              <input
+                type="range"
+                min={-1}
+                max={1}
+                step={0.01}
+                value={editingAmount}
+                onChange={(e) => handleAmountChange(editingCell.source, editingCell.target, parseFloat(e.target.value))}
+                className="w-full h-3 appearance-none bg-[#1e2128] rounded-full cursor-pointer touch-none [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-7 [&::-webkit-slider-thumb]:h-7 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-primary [&::-webkit-slider-thumb]:shadow-[0_0_12px_rgba(0,240,255,0.5)] [&::-moz-range-thumb]:w-7 [&::-moz-range-thumb]:h-7 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:bg-primary [&::-moz-range-thumb]:border-0"
+                data-testid="slider-cell-amount"
+              />
+              <div className="flex justify-between text-[9px] font-mono text-muted-foreground/50 mt-1">
+                <span>-100%</span>
+                <span>0</span>
+                <span>+100%</span>
+              </div>
+            </div>
+
+            <div className="flex gap-3">
+              <button
+                onClick={() => handleClearCell(editingCell.source, editingCell.target)}
+                className="flex-1 py-2.5 rounded border border-red-500/30 text-red-400 hover:bg-red-500/10 text-xs font-mono uppercase tracking-wider transition-colors"
+                data-testid="button-clear-routing"
+              >
+                Clear
+              </button>
+              <button
+                onClick={() => setEditingCell(null)}
+                className="flex-1 py-2.5 rounded bg-primary/20 border border-primary/40 text-primary hover:bg-primary/30 text-xs font-mono uppercase tracking-wider transition-colors"
+                data-testid="button-done-routing"
+              >
+                Done
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

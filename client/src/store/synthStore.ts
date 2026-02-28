@@ -58,6 +58,10 @@ export interface LFOParams {
 }
 
 export interface ModEnvParams {
+  attack: number;
+  decay: number;
+  sustain: number;
+  release: number;
   shape: EnvShape;
 }
 
@@ -121,7 +125,7 @@ export const defaultPatch: Patch = {
   bitcrusher: { bitDepth: 16, crush: 1, mix: 0 },
   master: { volume: 0.8 },
   lfo1: { rate: 2, shape: 'sine' },
-  modEnv: { shape: 'exponential' },
+  modEnv: { attack: 0.01, decay: 0.4, sustain: 0.3, release: 0.8, shape: 'exponential' },
   modMatrix: [],
 };
 
@@ -137,6 +141,7 @@ const paramRanges: Record<string, Record<string, [number, number]>> = {
   bitcrusher: { bitDepth: [1, 16], crush: [1, 40], mix: [0, 1] },
   master: { volume: [0, 1] },
   lfo1: { rate: [0.1, 20] },
+  modEnv: { attack: [0, 2], decay: [0, 2], sustain: [0, 1], release: [0, 3] },
 };
 
 export { paramRanges };
@@ -225,7 +230,11 @@ export const generateRandomPatch = (mode: DiceMode = 'chaotic', currentPatch?: P
       bitcrusher: { ...currentPatch.bitcrusher, ...deviateModule(currentPatch.bitcrusher, 'bitcrusher', intensity) },
       master: currentPatch.master,
       lfo1: { ...currentPatch.lfo1, ...deviateModule(currentPatch.lfo1, 'lfo1', intensity) } as LFOParams,
-      modEnv: currentPatch.modEnv || { shape: 'exponential' },
+      modEnv: {
+        ...currentPatch.modEnv || defaultPatch.modEnv,
+        ...deviateModule(currentPatch.modEnv || defaultPatch.modEnv, 'modEnv', intensity),
+        shape: (currentPatch.modEnv?.shape || 'exponential'),
+      } as ModEnvParams,
       modMatrix: generateRandomModMatrix(intensity, currentPatch.modMatrix),
     } as Patch;
   }
@@ -291,6 +300,10 @@ export const generateRandomPatch = (mode: DiceMode = 'chaotic', currentPatch?: P
       shape: lfoShapes[Math.floor(Math.random() * lfoShapes.length)],
     },
     modEnv: {
+      attack: isPercussive ? Math.random() * 0.05 : Math.random() * 1.5,
+      decay: Math.random() * 2,
+      sustain: isPercussive ? 0 : Math.random(),
+      release: Math.random() * 2.5,
       shape: (['linear', 'exponential', 'logarithmic'] as EnvShape[])[Math.floor(Math.random() * 3)],
     },
     modMatrix: generateRandomModMatrix(1),
@@ -359,10 +372,12 @@ export const useSynthStore = create<SynthStore>((set, get) => ({
           shape: randomizeStringParam(patch.lfo1.shape, lfoShapes, intensity),
         } as LFOParams,
         modEnv: {
+          ...(patch.modEnv || defaultPatch.modEnv),
+          ...deviateModule(patch.modEnv || defaultPatch.modEnv, 'modEnv', intensity),
           shape: Math.random() < intensity * 0.3
             ? (['linear', 'exponential', 'logarithmic'] as EnvShape[])[Math.floor(Math.random() * 3)]
             : (patch.modEnv?.shape || 'exponential'),
-        },
+        } as ModEnvParams,
       }
     });
   },

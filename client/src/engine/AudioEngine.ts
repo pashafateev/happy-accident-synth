@@ -233,15 +233,15 @@ export class AudioEngine {
       if (this.isPlaying && this.ctx) {
         const p = this.currentPatch;
         const elapsed = this.ctx.currentTime - this.noteOnTime;
-        const { attack, decay, sustain, release } = p.filterEnv;
-        const envShape = p.modEnv?.shape || 'exponential';
+        const me = p.modEnv || { attack: 0.01, decay: 0.4, sustain: 0.3, release: 0.8, shape: 'exponential' as const };
+        const envShape = me.shape || 'exponential';
         let rawEnv: number;
-        if (elapsed < attack) {
-          rawEnv = attack > 0 ? elapsed / attack : 1;
-        } else if (elapsed < attack + decay) {
-          rawEnv = 1 - ((elapsed - attack) / decay) * (1 - sustain);
+        if (elapsed < me.attack) {
+          rawEnv = me.attack > 0 ? elapsed / me.attack : 1;
+        } else if (elapsed < me.attack + me.decay) {
+          rawEnv = 1 - ((elapsed - me.attack) / me.decay) * (1 - me.sustain);
         } else {
-          rawEnv = sustain;
+          rawEnv = me.sustain;
         }
         if (envShape === 'exponential') {
           this.envValue = rawEnv * rawEnv;

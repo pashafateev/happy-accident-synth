@@ -23,7 +23,7 @@ A web-based synthesizer that generates creative sounds with randomized parameter
 
 ### Modulation System
 - **LFO 1**: Persistent OscillatorNode (sine/triangle/square/sawtooth), sampled via AnalyserNode (fftSize=32)
-- **ENV 1**: Filter envelope ADSR shape tracked in rAF loop, with selectable curve (linear/exponential/logarithmic)
+- **ENV 1**: Separate modulation envelope with its own ADSR knobs + curve shape (linear/exponential/logarithmic), tracked in rAF loop
 - **Mod Matrix**: Source × target grid, 14 targets across filter/osc/mixer/distortion/delay modules
 - **Application**: `requestAnimationFrame` loop applies modulation offsets to Audio API parameters in real-time
 - **Frequency modulation**: Uses ratio-based approach relative to currently playing note (not patch default)
@@ -41,7 +41,7 @@ Patch {
   bitcrusher: BitcrusherParams (bitDepth, crush, mix)
   master: MasterParams (volume — locked at 0.8 during randomization)
   lfo1: LFOParams (rate, shape)
-  modEnv: ModEnvParams (shape: linear | exponential | logarithmic)
+  modEnv: ModEnvParams (attack, decay, sustain, release, shape: linear | exponential | logarithmic)
   modMatrix: ModRouting[] (source, target, amount)
 }
 ```
