@@ -3,6 +3,7 @@ import { useSynthStore, type Patch as SynthPatch, type DiceMode } from "../store
 import { audioEngine } from "../engine/AudioEngine";
 import { Knob } from "../components/Knob";
 import { ModMatrix } from "../components/ModMatrix";
+import { Sequencer } from "../components/Sequencer";
 import { Dices, Play, Square, Circle, Save, FolderOpen, Trash2, X, Usb, ChevronLeft, ChevronRight, ChevronDown, OctagonX } from "lucide-react";
 import { audioBufferToWav } from "../utils/wavExport";
 import { useToast } from "@/hooks/use-toast";
@@ -66,6 +67,7 @@ export default function Synth() {
   const [midiConnected, setMidiConnected] = useState(false);
   const [keyboardOctave, setKeyboardOctave] = useState(4);
   const [isFlipped, setIsFlipped] = useState(false);
+  const [seqSectionOpen, setSeqSectionOpen] = useState(true);
   const [oscSectionOpen, setOscSectionOpen] = useState(false);
   const [fxSectionOpen, setFxSectionOpen] = useState(false);
 
@@ -471,6 +473,26 @@ export default function Synth() {
                   </div>
                 );
               })}
+            </div>
+          </div>
+        </div>
+
+        {/* Collapsible: Sequencer & Loop */}
+        <div className="border border-[#3a332c] rounded-sm overflow-hidden">
+          <button
+            onClick={() => setSeqSectionOpen(!seqSectionOpen)}
+            className="w-full flex items-center justify-between px-4 py-2.5 bg-[#2a2520] hover:bg-[#322c26] transition-colors"
+            data-testid="button-toggle-seq-section"
+          >
+            <span className="text-[11px] font-bold uppercase tracking-[0.25em] text-[#40b0b0]">Sequencer & Loop</span>
+            <ChevronDown size={16} className={`text-[#40b0b0] transition-transform duration-300 ${seqSectionOpen ? 'rotate-180' : ''}`} />
+          </button>
+          <div
+            className="transition-all duration-300 ease-in-out"
+            style={{ maxHeight: seqSectionOpen ? '2000px' : '0px', opacity: seqSectionOpen ? 1 : 0, overflow: seqSectionOpen ? 'visible' : 'hidden' }}
+          >
+            <div className="p-3">
+              <Sequencer />
             </div>
           </div>
         </div>

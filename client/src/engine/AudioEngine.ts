@@ -1,4 +1,5 @@
 import { Patch, defaultPatch, paramRanges, type ModRouting } from '../store/synthStore';
+import type { Step } from '../store/sequencerStore';
 
 function makeSaturationCurve(drive: number): Float32Array {
   const n = 44100;
@@ -134,6 +135,29 @@ export class AudioEngine {
   modAnimFrame: number = 0;
   playingBaseFreq: number = 440;
   onModUpdate: ((modValues: Record<string, number>) => void) | null = null;
+
+  private seqTimerId: ReturnType<typeof setTimeout> | null = null;
+  private seqNextStepTime: number = 0;
+  private seqCurrentStep: number = 0;
+  private seqSteps: Step[] = [];
+  private seqBpm: number = 120;
+  private seqSwing: number = 0;
+  private seqIsRunning: boolean = false;
+  private seqScheduleAhead: number = 0.1;
+  private seqLookahead: number = 25;
+  onSeqStep: ((step: number) => void) | null = null;
+  onSeqStop: (() => void) | null = null;
+
+  loopBuffer: AudioBuffer | null = null;
+  loopSource: AudioBufferSourceNode | null = null;
+  private loopRecordProcessor: ScriptProcessorNode | null = null;
+  private loopRecordBuffers: Float32Array[] = [];
+  private loopRecordSampleCount: number = 0;
+  private loopRecordMaxSamples: number = 0;
+  private loopPlaybackGain: GainNode | null = null;
+  private loopRecordSink: GainNode | null = null;
+  private loopRecordingActive: boolean = false;
+  private loopPreviousBuffer: AudioBuffer | null = null;
   
   init() {
     if (this.ctx) return;
@@ -522,6 +546,245 @@ export class AudioEngine {
       };
       this.recorder.stop();
     });
+  }
+
+  startSequencer(bpm: number, steps: Step[], swing: number) {
+    this.init();
+    if (!this.ctx) return;
+    this.seqBpm = bpm;
+    this.seqSteps = steps;
+    this.seqSwing = swing;
+    this.seqCurrentStep = 0;
+    this.seqIsRunning = true;
+    this.seqNextStepTime = this.ctx.currentTime + 0.05;
+    this.seqSchedule();
+  }
+
+  stopSequencer() {
+    this.seqIsRunning = false;
+    if (this.seqTimerId !== null) {
+      clearTimeout(this.seqTimerId);
+      this.seqTimerId = null;
+    }
+    this.noteOff();
+    this.onSeqStop?.();
+  }
+
+  updateSequencerParams(bpm: number, steps: Step[], swing: number) {
+    this.seqBpm = bpm;
+    this.seqSteps = steps;
+    this.seqSwing = swing;
+  }
+
+  private seqSchedule() {
+    if (!this.ctx || !this.seqIsRunning) return;
+    while (this.seqNextStepTime < this.ctx.currentTime + this.seqScheduleAhead) {
+      this.seqScheduleStep(this.seqCurrentStep, this.seqNextStepTime);
+      this.seqAdvanceStep();
+    }
+    this.seqTimerId = setTimeout(() => this.seqSchedule(), this.seqLookahead);
+  }
+
+  private seqScheduleStep(stepIndex: number, time: number) {
+    const step = this.seqSteps[stepIndex];
+    if (!step) return;
+    this.onSeqStep?.(stepIndex);
+    if (!step.active) return;
+    if (Math.random() > step.probability) return;
+    const freq = 440 * Math.pow(2, (step.note - 69) / 12);
+    const stepDuration = (60 / this.seqBpm) / 4;
+    const noteLength = stepDuration * 0.8;
+
+    const scheduleNote = () => {
+      if (!this.ctx) return;
+      if (Math.abs(this.ctx.currentTime - time) < 0.05) {
+        this.noteOn(freq);
+        setTimeout(() => {
+          if (this.seqIsRunning) this.noteOff();
+        }, noteLength * 1000);
+      }
+    };
+    const delay = Math.max(0, (time - (this.ctx?.currentTime || 0)) * 1000);
+    setTimeout(scheduleNote, delay);
+  }
+
+  private seqAdvanceStep() {
+    const stepDuration = (60 / this.seqBpm) / 4;
+    const isOdd = this.seqCurrentStep % 2 === 1;
+    let nextTime = stepDuration;
+    if (isOdd && this.seqSwing > 0) {
+      nextTime += stepDuration * this.seqSwing * 0.5;
+    } else if (!isOdd && this.seqSwing > 0) {
+      nextTime -= stepDuration * this.seqSwing * 0.25;
+    }
+    this.seqNextStepTime += Math.max(0.01, nextTime);
+    this.seqCurrentStep = (this.seqCurrentStep + 1) % this.seqSteps.length;
+  }
+
+  startLoopRecord(bars: number, bpm: number) {
+    this.init();
+    if (!this.ctx) return;
+    const loopDuration = bars * (4 * 60 / bpm);
+    const sampleRate = this.ctx.sampleRate;
+    this.loopRecordMaxSamples = Math.ceil(loopDuration * sampleRate);
+    this.loopRecordBuffers = [];
+    this.loopRecordSampleCount = 0;
+    this.loopPreviousBuffer = this.loopBuffer;
+
+    if (this.loopRecordProcessor) {
+      try { this.loopRecordProcessor.disconnect(); } catch {}
+    }
+
+    this.loopRecordProcessor = this.ctx.createScriptProcessor(4096, 2, 2);
+    this.loopRecordingActive = true;
+
+    if (!this.loopRecordSink) {
+      this.loopRecordSink = this.ctx.createGain();
+      this.loopRecordSink.gain.value = 0;
+      this.loopRecordSink.connect(this.ctx.destination);
+    }
+
+    this.loopRecordProcessor.onaudioprocess = (e) => {
+      if (!this.loopRecordingActive) return;
+      const left = e.inputBuffer.getChannelData(0);
+      const right = e.inputBuffer.getChannelData(1);
+      const remaining = this.loopRecordMaxSamples - this.loopRecordSampleCount;
+      if (remaining <= 0) return;
+      const samplesToTake = Math.min(left.length, remaining);
+      this.loopRecordBuffers.push(new Float32Array(left.subarray(0, samplesToTake)));
+      this.loopRecordBuffers.push(new Float32Array(right.subarray(0, samplesToTake)));
+      this.loopRecordSampleCount += samplesToTake;
+    };
+
+    if (this.loopBuffer) {
+      this.playLoopForOverdub();
+    }
+
+    this.masterGain!.connect(this.loopRecordProcessor);
+    this.loopRecordProcessor.connect(this.loopRecordSink!);
+
+    setTimeout(() => {
+      this.finishLoopRecord();
+    }, loopDuration * 1000 + 100);
+  }
+
+  private playLoopForOverdub() {
+    if (!this.ctx || !this.loopBuffer) return;
+    if (!this.loopPlaybackGain) {
+      this.loopPlaybackGain = this.ctx.createGain();
+      this.loopPlaybackGain.gain.value = 1;
+      this.loopPlaybackGain.connect(this.masterGain!);
+    }
+    this.loopSource = this.ctx.createBufferSource();
+    this.loopSource.buffer = this.loopBuffer;
+    this.loopSource.connect(this.loopPlaybackGain);
+    this.loopSource.start();
+  }
+
+  private finishLoopRecord() {
+    if (!this.ctx) return;
+    this.loopRecordingActive = false;
+
+    if (this.loopRecordProcessor) {
+      try { this.masterGain?.disconnect(this.loopRecordProcessor); } catch {}
+      try { this.loopRecordProcessor.disconnect(); } catch {}
+      this.loopRecordProcessor = null;
+    }
+    if (this.loopSource) {
+      try { this.loopSource.stop(); } catch {}
+      try { this.loopSource.disconnect(); } catch {}
+      this.loopSource = null;
+    }
+
+    const sampleRate = this.ctx.sampleRate;
+    const totalSamples = this.loopRecordSampleCount;
+    if (totalSamples === 0) return;
+
+    const newBuffer = this.ctx.createBuffer(2, totalSamples, sampleRate);
+    const leftChannel = newBuffer.getChannelData(0);
+    const rightChannel = newBuffer.getChannelData(1);
+
+    let offset = 0;
+    for (let i = 0; i < this.loopRecordBuffers.length; i += 2) {
+      const left = this.loopRecordBuffers[i];
+      const right = this.loopRecordBuffers[i + 1];
+      if (left) leftChannel.set(left, offset);
+      if (right) rightChannel.set(right, offset);
+      offset += left.length;
+    }
+
+    if (this.loopPreviousBuffer) {
+      const prevLen = this.loopPreviousBuffer.length;
+      const prevLeft = this.loopPreviousBuffer.getChannelData(0);
+      const prevRight = this.loopPreviousBuffer.getChannelData(1);
+      const mixLen = Math.min(totalSamples, prevLen);
+      let peak = 0;
+      for (let i = 0; i < mixLen; i++) {
+        leftChannel[i] = leftChannel[i] + prevLeft[i];
+        rightChannel[i] = rightChannel[i] + prevRight[i];
+        const al = Math.abs(leftChannel[i]);
+        const ar = Math.abs(rightChannel[i]);
+        if (al > peak) peak = al;
+        if (ar > peak) peak = ar;
+      }
+      if (peak > 1.0) {
+        const norm = 0.95 / peak;
+        for (let i = 0; i < totalSamples; i++) {
+          leftChannel[i] *= norm;
+          rightChannel[i] *= norm;
+        }
+      }
+    }
+
+    this.loopBuffer = newBuffer;
+    this.loopRecordBuffers = [];
+    this.loopPreviousBuffer = null;
+  }
+
+  playLoop() {
+    if (!this.ctx || !this.loopBuffer) return;
+    this.stopLoop();
+    if (!this.loopPlaybackGain) {
+      this.loopPlaybackGain = this.ctx.createGain();
+      this.loopPlaybackGain.gain.value = 1;
+      this.loopPlaybackGain.connect(this.masterGain!);
+    }
+    this.loopSource = this.ctx.createBufferSource();
+    this.loopSource.buffer = this.loopBuffer;
+    this.loopSource.loop = true;
+    this.loopSource.connect(this.loopPlaybackGain);
+    this.loopSource.start();
+  }
+
+  stopLoop() {
+    if (this.loopSource) {
+      try { this.loopSource.stop(); } catch {}
+      try { this.loopSource.disconnect(); } catch {}
+      this.loopSource = null;
+    }
+  }
+
+  duplicateLoop(): boolean {
+    if (!this.ctx || !this.loopBuffer) return false;
+    const oldLen = this.loopBuffer.length;
+    const newBuffer = this.ctx.createBuffer(2, oldLen * 2, this.loopBuffer.sampleRate);
+    for (let ch = 0; ch < 2; ch++) {
+      const src = this.loopBuffer.getChannelData(ch);
+      const dst = newBuffer.getChannelData(ch);
+      dst.set(src, 0);
+      dst.set(src, oldLen);
+    }
+    this.loopBuffer = newBuffer;
+    return true;
+  }
+
+  clearLoop() {
+    this.stopLoop();
+    this.loopBuffer = null;
+  }
+
+  getLoopBuffer(): AudioBuffer | null {
+    return this.loopBuffer;
   }
   
   private smoothParam(param: AudioParam, value: number, timeConstant: number = 0.01) {

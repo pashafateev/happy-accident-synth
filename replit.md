@@ -91,8 +91,18 @@ Patch {
 - **Dice modes**: SAFE (conservative, ±15% deviation), MOD (moderate, ±50%), CHAOS (full random with LFO2/reverb sometimes, 2–4 mod routings), PERC (drum sub-types: kick 25%, snare 20%, hihat 15%, clap 10%, tom 15%, abstract 15% — each with tailored pitch env, filter, amp env, and effects), HAVOC (extreme — near self-oscillating resonance, all effects maxed, LFO2 at 20–200Hz FM, S&H modulation, 3–7 aggressive routings, 40% chance of pitch env)
 - **Master volume**: Fixed at 0.8 in all randomize modes; octave excluded from randomization
 
+### Sequencer & Loop Recorder
+- **Store**: `client/src/store/sequencerStore.ts` — Separate Zustand store from synth (sequencer pattern persists when sound is randomized)
+- **Component**: `client/src/components/Sequencer.tsx` — 16-step grid + loop recorder UI
+- **Engine**: Sequencer clock + loop recorder methods in `AudioEngine.ts`
+- **Clock**: setTimeout + ctx.currentTime lookahead scheduling (scheduleAheadTime=0.1s, lookahead=25ms)
+- **Steps**: 16 steps, each with active/note/velocity/probability. Accent color: teal `#40b0b0`
+- **Randomize**: Separate dice for PATTERN (all), RHYTHM (on/off+velocity only), NOTES (pitch only) — independent from main synth RANDOMIZE
+- **Loop Recorder**: Records sequencer output into AudioBuffer via ScriptProcessorNode tap on masterGain (silenced sink to avoid double-routing). Overdub mixes new recording with previous buffer using sample-accurate addition + peak normalization. Fixed bar count (1/2/4), bar duplication (1→2, 2→4), WAV export via existing `audioBufferToWav`
+
 ## Phase Status
 - Phase 1 (MVP): Complete — synth engine, modules, keyboard, recording, WAV export, patch save/load
 - Phase 2: Complete — MIDI input, dice modes, distortion, bitcrusher, computer keyboard mapping
 - Phase 3: Complete — Modulation matrix with LFO/ENV routing, flip animation, envelope shape selector
 - Phase 4: Complete — LFO2 (audio-rate FM), Sample & Hold, reverb, HAVOC dice mode, enhanced CHAOS mode
+- Phase 5: Complete — Step sequencer (16-step, BPM/swing, pattern/rhythm/notes randomize), destructive loop recorder (overdub, duplicate, WAV export)
