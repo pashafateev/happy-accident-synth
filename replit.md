@@ -93,12 +93,18 @@ Patch {
 
 ### Sequencer & Loop Recorder
 - **Store**: `client/src/store/sequencerStore.ts` — Separate Zustand store from synth (sequencer pattern persists when sound is randomized)
-- **Component**: `client/src/components/Sequencer.tsx` — 16-step grid + loop recorder UI
+- **Component**: `client/src/components/Sequencer.tsx` — Transport + scale selector + PianoRoll + loop recorder
+- **Piano Roll**: `client/src/components/PianoRoll.tsx` — Deluge-inspired pitch×time grid, tap-to-place notes
 - **Engine**: Sequencer clock + loop recorder methods in `AudioEngine.ts`
 - **Clock**: setTimeout + ctx.currentTime lookahead scheduling (scheduleAheadTime=0.1s, lookahead=25ms)
-- **Steps**: Multi-bar support — 16 steps per bar, resized dynamically when loopBars changes (1=16, 2=32, 4=64 steps). UI renders rows of 16 with bar labels. Accent color: teal `#40b0b0`
-- **Note Picker**: Per-step click opens popup with note buttons (C–B) + octave selector (1–6). ▲/▼ arrows shift by octave (±12). Global OCT+/OCT- buttons shift all steps. `shiftAllNotes(delta)` action in store
-- **Randomize**: Separate dice for PATTERN (all), RHYTHM (on/off+velocity only), NOTES (pitch only) — independent from main synth RANDOMIZE
+- **Step data model**: `Step { active, note, velocity, probability, length }` — length controls note duration in steps
+- **Note length (Option C)**: Default length selector (1/2/4/8 steps). Tap to place with default length. Tap tail to trim. Tap cell after tail to extend. Head = bright teal, tail = dim teal
+- **Tail step detection**: Pitch-aware in both AudioEngine (`isTailOfPriorNote`) and PianoRoll (`findNoteHeadForPitch`). Tail steps don't retrigger in the engine
+- **Scale system**: `scaleRoot` (0–11) + `scaleType` (chromatic/major/minor/pentatonic/blues/dorian). `getScaleNotes()` filters MIDI range. Piano roll rows = scale pitches only. Randomize uses current scale
+- **Piano roll view**: `pianoRollOctave` controls vertical viewport (2 octaves visible). Pitch labels on left; tap label to audition note. Vertical scroll for more range
+- **Step Record mode**: `isStepRecording` flag. When active + sequencer playing, keyboard/MIDI input writes notes into current step. Debounced via `lastRecordedStepRef` (resets on loop wrap)
+- **Multi-bar**: 16 steps per bar, resized dynamically when loopBars changes (1=16, 2=32, 4=64 steps). Horizontal scroll for multi-bar. Bar numbers shown above grid
+- **Randomize**: Separate dice for PATTERN (all), RHYTHM (on/off+velocity only), NOTES (pitch only) — uses current scale. Independent from main synth RANDOMIZE
 - **Panic button**: Stops synth notes, sequencer, and loop playback + resets all sequencer store flags
 - **Loop Recorder**: Records sequencer output into AudioBuffer via ScriptProcessorNode tap on masterGain (silenced sink to avoid double-routing). Overdub mixes new recording with previous buffer using sample-accurate addition + peak normalization. Fixed bar count (1/2/4), bar duplication (1→2, 2→4), WAV export via existing `audioBufferToWav`
 
@@ -108,3 +114,4 @@ Patch {
 - Phase 3: Complete — Modulation matrix with LFO/ENV routing, flip animation, envelope shape selector
 - Phase 4: Complete — LFO2 (audio-rate FM), Sample & Hold, reverb, HAVOC dice mode, enhanced CHAOS mode
 - Phase 5: Complete — Step sequencer (16-step, BPM/swing, pattern/rhythm/notes randomize), destructive loop recorder (overdub, duplicate, WAV export)
+- Phase 6: Complete — Deluge-inspired piano roll (tap-to-place grid, note length with trim/extend, scale system, step record mode, pitch audition)

@@ -5,6 +5,57 @@ export interface Step {
   note: number;
   velocity: number;
   probability: number;
+  length: number;
+}
+
+export const SCALE_INTERVALS: Record<string, number[]> = {
+  chromatic: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
+  major: [0, 2, 4, 5, 7, 9, 11],
+  minor: [0, 2, 3, 5, 7, 8, 10],
+  pentatonic: [0, 3, 5, 7, 10],
+  blues: [0, 3, 5, 6, 7, 10],
+  dorian: [0, 2, 3, 5, 7, 9, 10],
+};
+
+export const SCALE_LABELS: Record<string, string> = {
+  chromatic: 'CHR',
+  major: 'MAJ',
+  minor: 'MIN',
+  pentatonic: 'PENT',
+  blues: 'BLU',
+  dorian: 'DOR',
+};
+
+const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+
+export function midiToNoteName(midi: number): string {
+  const octave = Math.floor(midi / 12) - 1;
+  const note = NOTE_NAMES[midi % 12];
+  return `${note}${octave}`;
+}
+
+export function noteToFreq(midi: number): number {
+  return 440 * Math.pow(2, (midi - 69) / 12);
+}
+
+export function freqToMidi(freq: number): number {
+  return Math.round(12 * Math.log2(freq / 440) + 69);
+}
+
+export function getScaleNotes(scaleRoot: number, scaleType: string, lowMidi: number, highMidi: number): number[] {
+  const intervals = SCALE_INTERVALS[scaleType] || SCALE_INTERVALS.minor;
+  const notes: number[] = [];
+  for (let midi = lowMidi; midi <= highMidi; midi++) {
+    const degree = (midi - scaleRoot + 120) % 12;
+    if (intervals.includes(degree)) {
+      notes.push(midi);
+    }
+  }
+  return notes;
+}
+
+function getScaleNotesForRandomize(scaleRoot: number, scaleType: string): number[] {
+  return getScaleNotes(scaleRoot, scaleType, 48, 72);
 }
 
 export interface SequencerState {
@@ -19,18 +70,11 @@ export interface SequencerState {
   hasLoop: boolean;
   loopLayers: number;
   loopBarLength: number;
-}
-
-const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
-
-export function midiToNoteName(midi: number): string {
-  const octave = Math.floor(midi / 12) - 1;
-  const note = NOTE_NAMES[midi % 12];
-  return `${note}${octave}`;
-}
-
-export function noteToFreq(midi: number): number {
-  return 440 * Math.pow(2, (midi - 69) / 12);
+  scaleRoot: number;
+  scaleType: string;
+  pianoRollOctave: number;
+  defaultNoteLength: number;
+  isStepRecording: boolean;
 }
 
 function createDefaultSteps(count: number = 16): Step[] {
@@ -39,6 +83,7 @@ function createDefaultSteps(count: number = 16): Step[] {
     note: 60,
     velocity: 0.8,
     probability: 1.0,
+    length: 1,
   }));
 }
 
@@ -53,6 +98,7 @@ function resizeSteps(existing: Step[], newCount: number): Step[] {
       note: 60,
       velocity: 0.8,
       probability: 1.0,
+      length: 1,
     });
   }
   return result;
@@ -63,6 +109,7 @@ interface SequencerActions {
   setStepNote: (index: number, note: number) => void;
   setStepVelocity: (index: number, velocity: number) => void;
   setStepProbability: (index: number, prob: number) => void;
+  setStepLength: (index: number, length: number) => void;
   setBpm: (bpm: number) => void;
   setSwing: (swing: number) => void;
   setLoopBars: (bars: 1 | 2 | 4) => void;
@@ -78,6 +125,16 @@ interface SequencerActions {
   randomizeNotes: () => void;
   clearPattern: () => void;
   shiftAllNotes: (delta: number) => void;
+  setScaleRoot: (root: number) => void;
+  setScaleType: (type: string) => void;
+  setPianoRollOctave: (oct: number) => void;
+  setDefaultNoteLength: (len: number) => void;
+  setIsStepRecording: (recording: boolean) => void;
+  recordNoteAtStep: (stepIndex: number, midiNote: number) => void;
+  placeNoteAtStep: (stepIndex: number, midiNote: number) => void;
+  removeNoteAtStep: (stepIndex: number) => void;
+  trimNoteAt: (stepIndex: number, pitchMidi: number) => void;
+  extendNoteBefore: (stepIndex: number, pitchMidi: number) => void;
 }
 
 export const useSequencerStore = create<SequencerState & SequencerActions>((set, get) => ({
@@ -92,6 +149,11 @@ export const useSequencerStore = create<SequencerState & SequencerActions>((set,
   hasLoop: false,
   loopLayers: 0,
   loopBarLength: 0,
+  scaleRoot: 0,
+  scaleType: 'minor',
+  pianoRollOctave: 3,
+  defaultNoteLength: 1,
+  isStepRecording: false,
 
   toggleStep: (index) => set((state) => {
     const steps = [...state.steps];
@@ -117,6 +179,13 @@ export const useSequencerStore = create<SequencerState & SequencerActions>((set,
     return { steps };
   }),
 
+  setStepLength: (index, length) => set((state) => {
+    const steps = [...state.steps];
+    const maxLen = state.steps.length - index;
+    steps[index] = { ...steps[index], length: Math.max(1, Math.min(maxLen, length)) };
+    return { steps };
+  }),
+
   setBpm: (bpm) => set({ bpm: Math.max(40, Math.min(240, bpm)) }),
   setSwing: (swing) => set({ swing: Math.max(0, Math.min(1, swing)) }),
 
@@ -135,15 +204,84 @@ export const useSequencerStore = create<SequencerState & SequencerActions>((set,
   setHasLoop: (has) => set({ hasLoop: has }),
   setLoopLayers: (layers) => set({ loopLayers: layers }),
   setLoopBarLength: (bars) => set({ loopBarLength: bars }),
+  setScaleRoot: (root) => set({ scaleRoot: root }),
+  setScaleType: (type) => set({ scaleType: type }),
+  setPianoRollOctave: (oct) => set({ pianoRollOctave: Math.max(1, Math.min(6, oct)) }),
+  setDefaultNoteLength: (len) => set({ defaultNoteLength: len }),
+  setIsStepRecording: (recording) => set({ isStepRecording: recording }),
+
+  recordNoteAtStep: (stepIndex, midiNote) => set((state) => {
+    if (stepIndex < 0 || stepIndex >= state.steps.length) return state;
+    const steps = [...state.steps];
+    steps[stepIndex] = {
+      ...steps[stepIndex],
+      active: true,
+      note: Math.max(24, Math.min(96, midiNote)),
+      length: state.defaultNoteLength,
+    };
+    return { steps };
+  }),
+
+  placeNoteAtStep: (stepIndex, midiNote) => set((state) => {
+    if (stepIndex < 0 || stepIndex >= state.steps.length) return state;
+    const steps = [...state.steps];
+    const maxLen = state.steps.length - stepIndex;
+    steps[stepIndex] = {
+      ...steps[stepIndex],
+      active: true,
+      note: Math.max(24, Math.min(96, midiNote)),
+      length: Math.min(state.defaultNoteLength, maxLen),
+      velocity: 0.8,
+    };
+    return { steps };
+  }),
+
+  removeNoteAtStep: (stepIndex) => set((state) => {
+    if (stepIndex < 0 || stepIndex >= state.steps.length) return state;
+    const steps = [...state.steps];
+    steps[stepIndex] = { ...steps[stepIndex], active: false, length: 1 };
+    return { steps };
+  }),
+
+  trimNoteAt: (stepIndex, pitchMidi) => set((state) => {
+    const steps = [...state.steps];
+    for (let i = stepIndex - 1; i >= 0; i--) {
+      if (steps[i].active && steps[i].note === pitchMidi) {
+        const originalEnd = i + steps[i].length;
+        if (originalEnd > stepIndex) {
+          steps[i] = { ...steps[i], length: stepIndex - i };
+        }
+        break;
+      }
+    }
+    return { steps };
+  }),
+
+  extendNoteBefore: (stepIndex, pitchMidi) => set((state) => {
+    const steps = [...state.steps];
+    for (let i = stepIndex - 1; i >= 0; i--) {
+      if (steps[i].active && steps[i].note === pitchMidi) {
+        const currentEnd = i + steps[i].length;
+        if (currentEnd === stepIndex) {
+          const maxLen = state.steps.length - i;
+          steps[i] = { ...steps[i], length: Math.min(steps[i].length + 1, maxLen) };
+        }
+        break;
+      }
+    }
+    return { steps };
+  }),
 
   randomizePattern: () => set((state) => {
     const density = 0.3 + Math.random() * 0.4;
-    const scaleNotes = [60, 62, 63, 65, 67, 68, 70, 72, 55, 57, 58, 48, 53];
-    const steps: Step[] = Array.from({ length: state.steps.length }, (_, i) => ({
+    const scaleNotes = getScaleNotesForRandomize(state.scaleRoot, state.scaleType);
+    if (scaleNotes.length === 0) return state;
+    const steps: Step[] = Array.from({ length: state.steps.length }, () => ({
       active: Math.random() < density,
       note: scaleNotes[Math.floor(Math.random() * scaleNotes.length)],
       velocity: 0.4 + Math.random() * 0.6,
       probability: Math.random() < 0.2 ? 0.3 + Math.random() * 0.5 : 1.0,
+      length: Math.random() < 0.3 ? Math.floor(Math.random() * 3) + 2 : 1,
     }));
     steps[0].active = true;
     return { steps };
@@ -156,13 +294,15 @@ export const useSequencerStore = create<SequencerState & SequencerActions>((set,
       active: Math.random() < density,
       velocity: 0.4 + Math.random() * 0.6,
       probability: Math.random() < 0.2 ? 0.3 + Math.random() * 0.5 : 1.0,
+      length: Math.random() < 0.3 ? Math.floor(Math.random() * 3) + 2 : 1,
     }));
     steps[0].active = true;
     return { steps };
   }),
 
   randomizeNotes: () => set((state) => {
-    const scaleNotes = [60, 62, 63, 65, 67, 68, 70, 72, 55, 57, 58, 48, 53];
+    const scaleNotes = getScaleNotesForRandomize(state.scaleRoot, state.scaleType);
+    if (scaleNotes.length === 0) return state;
     const steps = state.steps.map((step) => ({
       ...step,
       note: scaleNotes[Math.floor(Math.random() * scaleNotes.length)],
@@ -171,7 +311,13 @@ export const useSequencerStore = create<SequencerState & SequencerActions>((set,
   }),
 
   clearPattern: () => set((state) => ({
-    steps: createDefaultSteps(state.steps.length).map(s => ({ ...s, active: false })),
+    steps: Array.from({ length: state.steps.length }, () => ({
+      active: false,
+      note: 60,
+      velocity: 0.8,
+      probability: 1.0,
+      length: 1,
+    })),
   })),
 
   shiftAllNotes: (delta) => set((state) => ({

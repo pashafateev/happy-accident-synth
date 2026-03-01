@@ -588,15 +588,31 @@ export class AudioEngine {
     this.seqTimerId = setTimeout(() => this.seqSchedule(), this.seqLookahead);
   }
 
+  private isTailOfPriorNote(stepIndex: number): boolean {
+    const step = this.seqSteps[stepIndex];
+    if (!step || !step.active) return false;
+    for (let i = stepIndex - 1; i >= 0; i--) {
+      const s = this.seqSteps[i];
+      if (!s) break;
+      if (s.active && s.note === step.note) {
+        return i + (s.length || 1) > stepIndex;
+      }
+      if (s.active) break;
+    }
+    return false;
+  }
+
   private seqScheduleStep(stepIndex: number, time: number) {
     const step = this.seqSteps[stepIndex];
     if (!step) return;
     this.onSeqStep?.(stepIndex);
     if (!step.active) return;
+    if (this.isTailOfPriorNote(stepIndex)) return;
     if (Math.random() > step.probability) return;
     const freq = 440 * Math.pow(2, (step.note - 69) / 12);
     const stepDuration = (60 / this.seqBpm) / 4;
-    const noteLength = stepDuration * 0.8;
+    const noteSteps = step.length || 1;
+    const noteLength = stepDuration * noteSteps - stepDuration * 0.1;
 
     const scheduleNote = () => {
       if (!this.ctx) return;
@@ -604,7 +620,7 @@ export class AudioEngine {
         this.noteOn(freq);
         setTimeout(() => {
           if (this.seqIsRunning) this.noteOff();
-        }, noteLength * 1000);
+        }, Math.max(10, noteLength * 1000));
       }
     };
     const delay = Math.max(0, (time - (this.ctx?.currentTime || 0)) * 1000);

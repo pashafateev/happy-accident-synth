@@ -1,6 +1,6 @@
 import { useEffect, useState, useRef, useCallback } from "react";
 import { useSynthStore, type Patch as SynthPatch, type DiceMode } from "../store/synthStore";
-import { useSequencerStore } from "../store/sequencerStore";
+import { useSequencerStore, freqToMidi } from "../store/sequencerStore";
 import { audioEngine } from "../engine/AudioEngine";
 import { Knob } from "../components/Knob";
 import { ModMatrix } from "../components/ModMatrix";
@@ -69,6 +69,7 @@ export default function Synth() {
   const [keyboardOctave, setKeyboardOctave] = useState(4);
   const [isFlipped, setIsFlipped] = useState(false);
   const [seqSectionOpen, setSeqSectionOpen] = useState(true);
+  const lastRecordedStepRef = useRef(-1);
   const [oscSectionOpen, setOscSectionOpen] = useState(false);
   const [fxSectionOpen, setFxSectionOpen] = useState(false);
 
@@ -133,6 +134,7 @@ export default function Synth() {
         setActiveNote(freq);
         audioEngine.noteOn(freq);
         setIsPlaying(true);
+        tryStepRecord(note);
       } else {
         setActiveNote(null);
         audioEngine.noteOff();
@@ -165,6 +167,7 @@ export default function Synth() {
         setActiveNote(freq);
         audioEngine.noteOn(freq);
         setIsPlaying(true);
+        tryStepRecord(freqToMidi(freq));
       }
     };
     const onUp = (e: KeyboardEvent) => {
@@ -209,6 +212,7 @@ export default function Synth() {
     setActiveNote(freq);
     audioEngine.noteOn(freq);
     setIsPlaying(true);
+    tryStepRecord(freqToMidi(freq));
   };
   
   const handleKeyStop = () => {
@@ -216,6 +220,18 @@ export default function Synth() {
     setActiveNote(null);
     audioEngine.noteOff();
     setIsPlaying(false);
+  };
+
+  const tryStepRecord = (midiNote: number) => {
+    const seqState = useSequencerStore.getState();
+    if (!seqState.isStepRecording || !seqState.isPlaying) return;
+    const step = seqState.currentStep;
+    if (step < 0 || step === lastRecordedStepRef.current) return;
+    if (step < lastRecordedStepRef.current) {
+      lastRecordedStepRef.current = -1;
+    }
+    lastRecordedStepRef.current = step;
+    seqState.recordNoteAtStep(step, midiNote);
   };
 
   const handleToggleRecord = async () => {
