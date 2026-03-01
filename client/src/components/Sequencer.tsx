@@ -105,11 +105,20 @@ export const Sequencer: React.FC = () => {
     if (isLoopPlaying) {
       audioEngine.stopLoop();
       setIsLoopPlaying(false);
+      if (isPlaying) {
+        audioEngine.stopSequencer();
+        setIsPlaying(false);
+        setCurrentStep(-1);
+      }
     } else {
       audioEngine.playLoop();
       setIsLoopPlaying(true);
+      if (!isPlaying) {
+        audioEngine.startSequencer(bpm, steps, swing);
+        setIsPlaying(true);
+      }
     }
-  }, [isLoopPlaying, setIsLoopPlaying]);
+  }, [isLoopPlaying, isPlaying, bpm, steps, swing, setIsLoopPlaying, setIsPlaying, setCurrentStep]);
 
   const handleDuplicate = useCallback(() => {
     if (audioEngine.duplicateLoop()) {
