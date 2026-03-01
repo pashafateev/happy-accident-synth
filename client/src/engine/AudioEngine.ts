@@ -744,26 +744,40 @@ export class AudioEngine {
       const prevLen = this.loopPreviousBuffer.length;
       const prevLeft = this.loopPreviousBuffer.getChannelData(0);
       const prevRight = this.loopPreviousBuffer.getChannelData(1);
-      const mixLen = Math.min(totalSamples, prevLen);
+      const finalLen = Math.max(totalSamples, prevLen);
+      const finalBuffer = this.ctx.createBuffer(2, finalLen, sampleRate);
+      const finalLeft = finalBuffer.getChannelData(0);
+      const finalRight = finalBuffer.getChannelData(1);
+
+      for (let i = 0; i < finalLen; i++) {
+        const newL = i < totalSamples ? leftChannel[i] : 0;
+        const newR = i < totalSamples ? rightChannel[i] : 0;
+        const prevL = i < prevLen ? prevLeft[i] : 0;
+        const prevR = i < prevLen ? prevRight[i] : 0;
+        finalLeft[i] = newL + prevL;
+        finalRight[i] = newR + prevR;
+      }
+
       let peak = 0;
-      for (let i = 0; i < mixLen; i++) {
-        leftChannel[i] = leftChannel[i] + prevLeft[i];
-        rightChannel[i] = rightChannel[i] + prevRight[i];
-        const al = Math.abs(leftChannel[i]);
-        const ar = Math.abs(rightChannel[i]);
+      for (let i = 0; i < finalLen; i++) {
+        const al = Math.abs(finalLeft[i]);
+        const ar = Math.abs(finalRight[i]);
         if (al > peak) peak = al;
         if (ar > peak) peak = ar;
       }
       if (peak > 1.0) {
         const norm = 0.95 / peak;
-        for (let i = 0; i < totalSamples; i++) {
-          leftChannel[i] *= norm;
-          rightChannel[i] *= norm;
+        for (let i = 0; i < finalLen; i++) {
+          finalLeft[i] *= norm;
+          finalRight[i] *= norm;
         }
       }
+
+      this.loopBuffer = finalBuffer;
+    } else {
+      this.loopBuffer = newBuffer;
     }
 
-    this.loopBuffer = newBuffer;
     this.loopRecordBuffers = [];
     this.loopPreviousBuffer = null;
     this.onLoopRecordDone?.();

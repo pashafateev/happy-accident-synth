@@ -17,6 +17,7 @@ export const Sequencer: React.FC = () => {
     setCurrentStep, setIsPlaying, setLoopBars,
     setIsLoopRecording, setIsLoopPlaying, setHasLoop, setLoopLayers, setLoopBarLength,
     randomizePattern, randomizeRhythm, randomizeNotes, clearPattern,
+    shiftAllNotes,
     setScaleRoot, setScaleType, setPianoRollOctave, setDefaultNoteLength,
     setIsStepRecording,
   } = useSequencerStore();
@@ -100,12 +101,12 @@ export const Sequencer: React.FC = () => {
       autoStartedRef.current = true;
     }
     const currentLayers = loopLayers;
-    const currentBars = loopBars;
+    const recordBars = hasLoop ? loopBarLength : loopBars;
     audioEngine.onLoopRecordDone = () => {
       setIsLoopRecording(false);
       setHasLoop(true);
       setLoopLayers(currentLayers + 1);
-      setLoopBarLength(currentBars);
+      setLoopBarLength(recordBars);
       if (autoStartedRef.current) {
         audioEngine.stopSequencer();
         setIsPlaying(false);
@@ -115,9 +116,9 @@ export const Sequencer: React.FC = () => {
       audioEngine.onLoopRecordDone = null;
     };
     setIsLoopPlaying(false);
-    audioEngine.startLoopRecord(loopBars, bpm);
+    audioEngine.startLoopRecord(recordBars, bpm);
     setIsLoopRecording(true);
-  }, [isLoopRecording, isPlaying, bpm, steps, swing, loopBars, loopLayers, setIsLoopRecording, setIsLoopPlaying, setHasLoop, setLoopLayers, setLoopBarLength, setIsPlaying, setCurrentStep]);
+  }, [isLoopRecording, isPlaying, bpm, steps, swing, loopBars, loopLayers, hasLoop, loopBarLength, setIsLoopRecording, setIsLoopPlaying, setHasLoop, setLoopLayers, setLoopBarLength, setIsPlaying, setCurrentStep]);
 
   const handleLoopPlay = useCallback(() => {
     if (isLoopPlaying) {
@@ -318,6 +319,38 @@ export const Sequencer: React.FC = () => {
         >
           <Trash2 size={12} /> Clear
         </button>
+
+        <div className="flex items-center gap-1 ml-auto">
+          <span className="text-[9px] uppercase text-[#5a4e40] tracking-widest mr-0.5">Transpose</span>
+          <button
+            onClick={() => shiftAllNotes(-12)}
+            className={actionBtn}
+            data-testid="button-transpose-oct-down"
+          >
+            <ChevronDown size={12} /> Oct
+          </button>
+          <button
+            onClick={() => shiftAllNotes(-1)}
+            className={actionBtn}
+            data-testid="button-transpose-semi-down"
+          >
+            <ChevronDown size={10} />
+          </button>
+          <button
+            onClick={() => shiftAllNotes(1)}
+            className={actionBtn}
+            data-testid="button-transpose-semi-up"
+          >
+            <ChevronUp size={10} />
+          </button>
+          <button
+            onClick={() => shiftAllNotes(12)}
+            className={actionBtn}
+            data-testid="button-transpose-oct-up"
+          >
+            <ChevronUp size={12} /> Oct
+          </button>
+        </div>
       </div>
 
       <div className="border-t border-[#3a332c] pt-3 flex flex-col gap-2">

@@ -54,8 +54,10 @@ export function getScaleNotes(scaleRoot: number, scaleType: string, lowMidi: num
   return notes;
 }
 
-function getScaleNotesForRandomize(scaleRoot: number, scaleType: string): number[] {
-  return getScaleNotes(scaleRoot, scaleType, 48, 72);
+function getScaleNotesForRandomize(scaleRoot: number, scaleType: string, pianoRollOctave: number): number[] {
+  const lowMidi = (pianoRollOctave + 1) * 12;
+  const highMidi = (pianoRollOctave + 2) * 12;
+  return getScaleNotes(scaleRoot, scaleType, lowMidi, highMidi);
 }
 
 export interface SequencerState {
@@ -274,7 +276,7 @@ export const useSequencerStore = create<SequencerState & SequencerActions>((set,
 
   randomizePattern: () => set((state) => {
     const density = 0.3 + Math.random() * 0.4;
-    const scaleNotes = getScaleNotesForRandomize(state.scaleRoot, state.scaleType);
+    const scaleNotes = getScaleNotesForRandomize(state.scaleRoot, state.scaleType, state.pianoRollOctave);
     if (scaleNotes.length === 0) return state;
     const steps: Step[] = Array.from({ length: state.steps.length }, () => ({
       active: Math.random() < density,
@@ -301,7 +303,7 @@ export const useSequencerStore = create<SequencerState & SequencerActions>((set,
   }),
 
   randomizeNotes: () => set((state) => {
-    const scaleNotes = getScaleNotesForRandomize(state.scaleRoot, state.scaleType);
+    const scaleNotes = getScaleNotesForRandomize(state.scaleRoot, state.scaleType, state.pianoRollOctave);
     if (scaleNotes.length === 0) return state;
     const steps = state.steps.map((step) => ({
       ...step,
