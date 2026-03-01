@@ -771,6 +771,9 @@ export class AudioEngine {
 
   playLoop() {
     if (!this.ctx || !this.loopBuffer) return;
+    if (this.masterGain) {
+      this.masterGain.gain.setValueAtTime(this.currentPatch?.master?.volume ?? 0.8, this.ctx.currentTime);
+    }
     this.stopLoop();
     if (!this.loopPlaybackGain) {
       this.loopPlaybackGain = this.ctx.createGain();
@@ -789,6 +792,19 @@ export class AudioEngine {
       try { this.loopSource.stop(); } catch {}
       try { this.loopSource.disconnect(); } catch {}
       this.loopSource = null;
+    }
+    this.stopOverdubSource();
+    if (this.loopRecordProcessor) {
+      try { this.loopRecordProcessor.disconnect(); } catch {}
+      this.loopRecordProcessor = null;
+    }
+    if (this.loopPlaybackGain) {
+      try { this.loopPlaybackGain.disconnect(); } catch {}
+      this.loopPlaybackGain = null;
+    }
+    if (this.loopMonitorGain) {
+      try { this.loopMonitorGain.disconnect(); } catch {}
+      this.loopMonitorGain = null;
     }
   }
 
@@ -813,6 +829,12 @@ export class AudioEngine {
 
   getLoopBuffer(): AudioBuffer | null {
     return this.loopBuffer;
+  }
+
+  silenceMaster() {
+    if (!this.ctx || !this.masterGain) return;
+    this.masterGain.gain.cancelScheduledValues(this.ctx.currentTime);
+    this.masterGain.gain.setValueAtTime(0, this.ctx.currentTime);
   }
   
   private smoothParam(param: AudioParam, value: number, timeConstant: number = 0.01) {
@@ -954,6 +976,10 @@ export class AudioEngine {
   noteOn(baseFreq?: number) {
     this.init();
     if (!this.ctx) return;
+    
+    if (this.masterGain) {
+      this.masterGain.gain.setValueAtTime(this.currentPatch?.master?.volume ?? 0.8, this.ctx.currentTime);
+    }
     
     const p = this.currentPatch;
     const now = this.ctx.currentTime;

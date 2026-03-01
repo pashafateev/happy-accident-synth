@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useCallback } from 'react';
+import React, { useEffect, useRef, useCallback, useState } from 'react';
 import { useSequencerStore, midiToNoteName, noteToFreq, SCALE_LABELS, SCALE_INTERVALS } from '../store/sequencerStore';
 import { audioEngine } from '../engine/AudioEngine';
 import { audioBufferToWav } from '../utils/wavExport';
@@ -22,6 +22,24 @@ export const Sequencer: React.FC = () => {
   } = useSequencerStore();
 
   const autoStartedRef = useRef(false);
+  const [bpmInput, setBpmInput] = useState(String(bpm));
+
+  useEffect(() => {
+    setBpmInput(String(bpm));
+  }, [bpm]);
+
+  const commitBpm = useCallback(() => {
+    const parsed = parseInt(bpmInput, 10);
+    if (!isNaN(parsed) && parsed >= 40 && parsed <= 240) {
+      setBpm(parsed);
+    } else if (!isNaN(parsed) && parsed > 0) {
+      const clamped = Math.max(40, Math.min(240, parsed));
+      setBpm(clamped);
+      setBpmInput(String(clamped));
+    } else {
+      setBpmInput(String(bpm));
+    }
+  }, [bpmInput, bpm, setBpm]);
 
   useEffect(() => {
     audioEngine.onSeqStep = (step: number) => {
@@ -127,16 +145,28 @@ export const Sequencer: React.FC = () => {
   }, [loopBarLength, setLoopBarLength]);
 
   const handleExport = useCallback(() => {
-    const buf = audioEngine.getLoopBuffer();
-    if (!buf) return;
-    const wav = audioBufferToWav(buf);
-    const blob = new Blob([wav], { type: 'audio/wav' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `semimod-loop-${Date.now()}.wav`;
-    a.click();
-    URL.revokeObjectURL(url);
+    try {
+      const buf = audioEngine.getLoopBuffer();
+      if (!buf) {
+        console.warn('No loop buffer to export');
+        return;
+      }
+      const wav = audioBufferToWav(buf);
+      const blob = new Blob([wav], { type: 'audio/wav' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `semimod-loop-${Date.now()}.wav`;
+      a.style.display = 'none';
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => {
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      }, 100);
+    } catch (err) {
+      console.error('WAV export failed:', err);
+    }
   }, []);
 
   const handleClearLoop = useCallback(() => {
@@ -181,12 +211,14 @@ export const Sequencer: React.FC = () => {
         <div className="flex items-center gap-1.5">
           <span className="text-[10px] uppercase text-[#9a8e7e] tracking-widest">BPM</span>
           <input
-            type="number"
-            value={bpm}
-            onChange={(e) => setBpm(Number(e.target.value))}
+            type="text"
+            inputMode="numeric"
+            pattern="[0-9]*"
+            value={bpmInput}
+            onChange={(e) => setBpmInput(e.target.value)}
+            onBlur={commitBpm}
+            onKeyDown={(e) => { if (e.key === 'Enter') { commitBpm(); (e.target as HTMLInputElement).blur(); } }}
             className="w-14 bg-[#1a1714] border border-[#3a332c] text-center text-sm rounded-sm px-1 py-0.5 text-[#e8dcc8] outline-none focus:border-[#40b0b0]"
-            min={40}
-            max={240}
             data-testid="input-bpm"
           />
         </div>

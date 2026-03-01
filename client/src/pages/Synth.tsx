@@ -324,18 +324,20 @@ export default function Synth() {
           </div>
           <div className="flex gap-1.5 items-center">
             <button
-              onClick={(e) => {
+              onPointerDown={(e) => {
                 e.stopPropagation();
+                e.preventDefault();
                 audioEngine.noteOff();
                 audioEngine.stopSequencer();
                 audioEngine.stopLoop();
+                audioEngine.silenceMaster();
                 const seqStore = useSequencerStore.getState();
                 seqStore.setIsPlaying(false);
                 seqStore.setCurrentStep(-1);
                 seqStore.setIsLoopPlaying(false);
                 seqStore.setIsLoopRecording(false);
               }}
-              className="flex items-center justify-center w-9 h-9 rounded-sm bg-[#3a332c] text-[#cc3333] hover:bg-[#cc3333] hover:text-[#1a1714] transition-colors"
+              className="flex items-center justify-center w-9 h-9 rounded-sm bg-[#3a332c] text-[#cc3333] hover:bg-[#cc3333] hover:text-[#1a1714] transition-colors touch-manipulation"
               data-testid="button-panic"
               title="Stop all sound"
             >
