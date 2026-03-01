@@ -1,11 +1,84 @@
-import React, { useEffect, useRef, useCallback } from 'react';
+import React, { useEffect, useRef, useCallback, useState } from 'react';
 import { useSequencerStore, midiToNoteName, noteToFreq } from '../store/sequencerStore';
 import { audioEngine } from '../engine/AudioEngine';
 import { audioBufferToWav } from '../utils/wavExport';
-import { Dices, Play, Square, Circle, Trash2, Download, Copy, Music } from 'lucide-react';
+import { Dices, Play, Square, Circle, Trash2, Download, Copy, Music, ChevronUp, ChevronDown } from 'lucide-react';
 
 const ACCENT = '#40b0b0';
 const ACCENT_DIM = '#2a7a7a';
+const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+
+interface NotePickerProps {
+  stepIndex: number;
+  currentNote: number;
+  onSelect: (note: number) => void;
+  onClose: () => void;
+}
+
+const NotePicker: React.FC<NotePickerProps> = ({ stepIndex, currentNote, onSelect, onClose }) => {
+  const ref = useRef<HTMLDivElement>(null);
+  const currentOctave = Math.floor(currentNote / 12) - 1;
+  const currentNoteName = NOTE_NAMES[currentNote % 12];
+  const [octave, setOctave] = useState(currentOctave);
+
+  useEffect(() => {
+    const handler = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) {
+        onClose();
+      }
+    };
+    document.addEventListener('mousedown', handler);
+    return () => document.removeEventListener('mousedown', handler);
+  }, [onClose]);
+
+  return (
+    <div
+      ref={ref}
+      className="absolute z-50 bg-[#2a2520] border border-[#4a3f35] rounded-sm shadow-lg p-2 flex flex-col gap-1.5"
+      style={{ bottom: '100%', left: '50%', transform: 'translateX(-50%)', marginBottom: 4, minWidth: 120 }}
+    >
+      <div className="flex items-center justify-between gap-1">
+        <button
+          onClick={() => setOctave(Math.max(1, octave - 1))}
+          className="px-1.5 py-0.5 text-[10px] font-bold text-[#9a8e7e] hover:text-[#40b0b0] border border-[#3a332c] rounded-sm"
+        >
+          OCT-
+        </button>
+        <span className="text-[10px] font-bold text-[#e8dcc8] tracking-wider">{octave}</span>
+        <button
+          onClick={() => setOctave(Math.min(6, octave + 1))}
+          className="px-1.5 py-0.5 text-[10px] font-bold text-[#9a8e7e] hover:text-[#40b0b0] border border-[#3a332c] rounded-sm"
+        >
+          OCT+
+        </button>
+      </div>
+      <div className="grid grid-cols-4 gap-[2px]">
+        {NOTE_NAMES.map((name, i) => {
+          const midi = (octave + 1) * 12 + i;
+          if (midi < 24 || midi > 96) return <div key={name} />;
+          const isActive = currentNote === midi;
+          const isSharp = name.includes('#');
+          return (
+            <button
+              key={name}
+              onClick={() => { onSelect(midi); onClose(); }}
+              className={`px-1 py-1 text-[9px] font-bold rounded-sm border transition-colors ${
+                isActive
+                  ? 'border-[#40b0b0] text-[#40b0b0] bg-[#40b0b0]/20'
+                  : isSharp
+                  ? 'border-[#2e2822] text-[#7a6e60] bg-[#1a1714] hover:border-[#40b0b0] hover:text-[#40b0b0]'
+                  : 'border-[#3a332c] text-[#9a8e7e] hover:border-[#40b0b0] hover:text-[#40b0b0]'
+              }`}
+              data-testid={`notepick-${stepIndex}-${name}${octave}`}
+            >
+              {name}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+};
 
 export const Sequencer: React.FC = () => {
   const {
@@ -14,10 +87,11 @@ export const Sequencer: React.FC = () => {
     setBpm, setSwing, toggleStep, setStepNote,
     setCurrentStep, setIsPlaying, setLoopBars,
     setIsLoopRecording, setIsLoopPlaying, setHasLoop, setLoopLayers, setLoopBarLength,
-    randomizePattern, randomizeRhythm, randomizeNotes, clearPattern,
+    randomizePattern, randomizeRhythm, randomizeNotes, clearPattern, shiftAllNotes,
   } = useSequencerStore();
 
   const autoStartedRef = useRef(false);
+  const [openNotePicker, setOpenNotePicker] = useState<number | null>(null);
 
   useEffect(() => {
     audioEngine.onSeqStep = (step: number) => {
@@ -123,16 +197,17 @@ export const Sequencer: React.FC = () => {
     setLoopBarLength(0);
   }, [setHasLoop, setIsLoopPlaying, setLoopLayers, setLoopBarLength]);
 
+  const barCount = Math.ceil(steps.length / 16);
+  const bars = Array.from({ length: barCount }, (_, barIdx) =>
+    steps.slice(barIdx * 16, barIdx * 16 + 16)
+  );
+
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-3">
         <button
           onClick={handlePlay}
-          className={`flex items-center gap-2 px-4 py-2 rounded-sm border font-bold text-xs uppercase tracking-widest transition-colors ${
-            isPlaying
-              ? `border-[${ACCENT}] text-[${ACCENT}] bg-[${ACCENT}]/10`
-              : 'border-[#3a332c] text-[#9a8e7e] hover:border-[#5a4e40]'
-          }`}
+          className="flex items-center gap-2 px-4 py-2 rounded-sm border font-bold text-xs uppercase tracking-widest transition-colors border-[#3a332c] text-[#9a8e7e] hover:border-[#5a4e40]"
           style={isPlaying ? { borderColor: ACCENT, color: ACCENT, backgroundColor: `${ACCENT}15` } : {}}
           data-testid="button-seq-play"
         >
@@ -169,67 +244,94 @@ export const Sequencer: React.FC = () => {
         </div>
       </div>
 
-      <div className="flex flex-col gap-1">
-        <div className="grid grid-cols-16 gap-[2px]" style={{ gridTemplateColumns: 'repeat(16, 1fr)' }}>
-          {steps.map((step, i) => (
-            <button
-              key={i}
-              onClick={() => toggleStep(i)}
-              className={`relative aspect-square rounded-sm border transition-all ${
-                i % 4 === 0 ? 'border-[#4a3f35]' : 'border-[#2e2822]'
-              }`}
-              style={{
-                backgroundColor: step.active
-                  ? currentStep === i ? ACCENT : ACCENT_DIM
-                  : currentStep === i ? '#3a332c' : '#1e1a16',
-                boxShadow: currentStep === i && step.active
-                  ? `0 0 8px ${ACCENT}, inset 0 0 4px ${ACCENT}40`
-                  : currentStep === i
-                  ? '0 0 4px rgba(255,255,255,0.1)'
-                  : 'none',
-              }}
-              data-testid={`button-step-${i}`}
-            >
-              {step.active && (
-                <div
-                  className="absolute inset-1 rounded-sm"
-                  style={{
-                    opacity: step.velocity,
-                    backgroundColor: ACCENT,
-                  }}
-                />
+      <div className="flex flex-col gap-2">
+        {bars.map((barSteps, barIdx) => {
+          const stepOffset = barIdx * 16;
+          return (
+            <div key={barIdx} className="flex flex-col gap-0.5">
+              {barCount > 1 && (
+                <span className="text-[9px] uppercase tracking-widest text-[#5a4e40] font-bold pl-0.5">
+                  Bar {barIdx + 1}
+                </span>
               )}
-            </button>
-          ))}
-        </div>
+              <div className="grid gap-[2px]" style={{ gridTemplateColumns: 'repeat(16, 1fr)' }}>
+                {barSteps.map((step, i) => {
+                  const globalIdx = stepOffset + i;
+                  return (
+                    <button
+                      key={globalIdx}
+                      onClick={() => toggleStep(globalIdx)}
+                      className={`relative aspect-square rounded-sm border transition-all ${
+                        i % 4 === 0 ? 'border-[#4a3f35]' : 'border-[#2e2822]'
+                      }`}
+                      style={{
+                        backgroundColor: step.active
+                          ? currentStep === globalIdx ? ACCENT : ACCENT_DIM
+                          : currentStep === globalIdx ? '#3a332c' : '#1e1a16',
+                        boxShadow: currentStep === globalIdx && step.active
+                          ? `0 0 8px ${ACCENT}, inset 0 0 4px ${ACCENT}40`
+                          : currentStep === globalIdx
+                          ? '0 0 4px rgba(255,255,255,0.1)'
+                          : 'none',
+                      }}
+                      data-testid={`button-step-${globalIdx}`}
+                    >
+                      {step.active && (
+                        <div
+                          className="absolute inset-1 rounded-sm"
+                          style={{ opacity: step.velocity, backgroundColor: ACCENT }}
+                        />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
 
-        <div className="grid gap-[2px]" style={{ gridTemplateColumns: 'repeat(16, 1fr)' }}>
-          {steps.map((step, i) => (
-            <div key={i} className="flex flex-col items-center">
-              <button
-                onClick={() => handleNoteChange(i, 1)}
-                className="text-[8px] text-[#9a8e7e] hover:text-[#40b0b0] leading-none"
-                data-testid={`button-note-up-${i}`}
-              >
-                ▲
-              </button>
-              <span
-                className="text-[8px] font-mono leading-tight"
-                style={{ color: step.active ? ACCENT : '#5a4e40' }}
-                data-testid={`text-note-${i}`}
-              >
-                {midiToNoteName(step.note)}
-              </span>
-              <button
-                onClick={() => handleNoteChange(i, -1)}
-                className="text-[8px] text-[#9a8e7e] hover:text-[#40b0b0] leading-none"
-                data-testid={`button-note-down-${i}`}
-              >
-                ▼
-              </button>
+              <div className="grid gap-[2px]" style={{ gridTemplateColumns: 'repeat(16, 1fr)' }}>
+                {barSteps.map((step, i) => {
+                  const globalIdx = stepOffset + i;
+                  return (
+                    <div key={globalIdx} className="flex flex-col items-center relative">
+                      <button
+                        onClick={() => handleNoteChange(globalIdx, 12)}
+                        className="text-[8px] text-[#9a8e7e] hover:text-[#40b0b0] leading-none"
+                        data-testid={`button-note-up-${globalIdx}`}
+                        title="Octave up"
+                      >
+                        ▲
+                      </button>
+                      <button
+                        onClick={() => setOpenNotePicker(openNotePicker === globalIdx ? null : globalIdx)}
+                        className="text-[8px] font-mono leading-tight cursor-pointer hover:underline"
+                        style={{ color: step.active ? ACCENT : '#5a4e40' }}
+                        data-testid={`text-note-${globalIdx}`}
+                        title="Click to pick note"
+                      >
+                        {midiToNoteName(step.note)}
+                      </button>
+                      <button
+                        onClick={() => handleNoteChange(globalIdx, -12)}
+                        className="text-[8px] text-[#9a8e7e] hover:text-[#40b0b0] leading-none"
+                        data-testid={`button-note-down-${globalIdx}`}
+                        title="Octave down"
+                      >
+                        ▼
+                      </button>
+                      {openNotePicker === globalIdx && (
+                        <NotePicker
+                          stepIndex={globalIdx}
+                          currentNote={step.note}
+                          onSelect={(midi) => setStepNote(globalIdx, midi)}
+                          onClose={() => setOpenNotePicker(null)}
+                        />
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
             </div>
-          ))}
-        </div>
+          );
+        })}
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
@@ -253,6 +355,20 @@ export const Sequencer: React.FC = () => {
           data-testid="button-randomize-notes"
         >
           <Music size={12} /> Notes
+        </button>
+        <button
+          onClick={() => shiftAllNotes(12)}
+          className="flex items-center gap-1.5 px-2 py-1 text-[10px] font-bold uppercase tracking-widest rounded-sm border border-[#3a332c] text-[#9a8e7e] hover:border-[#40b0b0] hover:text-[#40b0b0] transition-colors"
+          data-testid="button-oct-up"
+        >
+          <ChevronUp size={12} /> Oct+
+        </button>
+        <button
+          onClick={() => shiftAllNotes(-12)}
+          className="flex items-center gap-1.5 px-2 py-1 text-[10px] font-bold uppercase tracking-widest rounded-sm border border-[#3a332c] text-[#9a8e7e] hover:border-[#40b0b0] hover:text-[#40b0b0] transition-colors"
+          data-testid="button-oct-down"
+        >
+          <ChevronDown size={12} /> Oct-
         </button>
         <button
           onClick={clearPattern}

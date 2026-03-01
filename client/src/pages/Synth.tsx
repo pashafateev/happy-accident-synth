@@ -1,5 +1,6 @@
 import { useEffect, useState, useRef, useCallback } from "react";
 import { useSynthStore, type Patch as SynthPatch, type DiceMode } from "../store/synthStore";
+import { useSequencerStore } from "../store/sequencerStore";
 import { audioEngine } from "../engine/AudioEngine";
 import { Knob } from "../components/Knob";
 import { ModMatrix } from "../components/ModMatrix";
@@ -307,7 +308,17 @@ export default function Synth() {
           </div>
           <div className="flex gap-1.5 items-center">
             <button
-              onClick={(e) => { e.stopPropagation(); audioEngine.noteOff(); }}
+              onClick={(e) => {
+                e.stopPropagation();
+                audioEngine.noteOff();
+                audioEngine.stopSequencer();
+                audioEngine.stopLoop();
+                const seqStore = useSequencerStore.getState();
+                seqStore.setIsPlaying(false);
+                seqStore.setCurrentStep(-1);
+                seqStore.setIsLoopPlaying(false);
+                seqStore.setIsLoopRecording(false);
+              }}
               className="flex items-center justify-center w-9 h-9 rounded-sm bg-[#3a332c] text-[#cc3333] hover:bg-[#cc3333] hover:text-[#1a1714] transition-colors"
               data-testid="button-panic"
               title="Stop all sound"

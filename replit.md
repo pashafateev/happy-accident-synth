@@ -96,8 +96,10 @@ Patch {
 - **Component**: `client/src/components/Sequencer.tsx` — 16-step grid + loop recorder UI
 - **Engine**: Sequencer clock + loop recorder methods in `AudioEngine.ts`
 - **Clock**: setTimeout + ctx.currentTime lookahead scheduling (scheduleAheadTime=0.1s, lookahead=25ms)
-- **Steps**: 16 steps, each with active/note/velocity/probability. Accent color: teal `#40b0b0`
+- **Steps**: Multi-bar support — 16 steps per bar, resized dynamically when loopBars changes (1=16, 2=32, 4=64 steps). UI renders rows of 16 with bar labels. Accent color: teal `#40b0b0`
+- **Note Picker**: Per-step click opens popup with note buttons (C–B) + octave selector (1–6). ▲/▼ arrows shift by octave (±12). Global OCT+/OCT- buttons shift all steps. `shiftAllNotes(delta)` action in store
 - **Randomize**: Separate dice for PATTERN (all), RHYTHM (on/off+velocity only), NOTES (pitch only) — independent from main synth RANDOMIZE
+- **Panic button**: Stops synth notes, sequencer, and loop playback + resets all sequencer store flags
 - **Loop Recorder**: Records sequencer output into AudioBuffer via ScriptProcessorNode tap on masterGain (silenced sink to avoid double-routing). Overdub mixes new recording with previous buffer using sample-accurate addition + peak normalization. Fixed bar count (1/2/4), bar duplication (1→2, 2→4), WAV export via existing `audioBufferToWav`
 
 ## Phase Status

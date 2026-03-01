@@ -33,13 +33,29 @@ export function noteToFreq(midi: number): number {
   return 440 * Math.pow(2, (midi - 69) / 12);
 }
 
-function createDefaultSteps(): Step[] {
-  return Array.from({ length: 16 }, (_, i) => ({
-    active: i % 4 === 0,
+function createDefaultSteps(count: number = 16): Step[] {
+  return Array.from({ length: count }, (_, i) => ({
+    active: i % 16 === 0,
     note: 60,
     velocity: 0.8,
     probability: 1.0,
   }));
+}
+
+function resizeSteps(existing: Step[], newCount: number): Step[] {
+  if (newCount <= existing.length) {
+    return existing.slice(0, newCount);
+  }
+  const result = [...existing];
+  while (result.length < newCount) {
+    result.push({
+      active: false,
+      note: 60,
+      velocity: 0.8,
+      probability: 1.0,
+    });
+  }
+  return result;
 }
 
 interface SequencerActions {
@@ -61,6 +77,7 @@ interface SequencerActions {
   randomizeRhythm: () => void;
   randomizeNotes: () => void;
   clearPattern: () => void;
+  shiftAllNotes: (delta: number) => void;
 }
 
 export const useSequencerStore = create<SequencerState & SequencerActions>((set, get) => ({
@@ -102,7 +119,15 @@ export const useSequencerStore = create<SequencerState & SequencerActions>((set,
 
   setBpm: (bpm) => set({ bpm: Math.max(40, Math.min(240, bpm)) }),
   setSwing: (swing) => set({ swing: Math.max(0, Math.min(1, swing)) }),
-  setLoopBars: (bars) => set({ loopBars: bars }),
+
+  setLoopBars: (bars) => set((state) => {
+    const newCount = bars * 16;
+    return {
+      loopBars: bars,
+      steps: resizeSteps(state.steps, newCount),
+    };
+  }),
+
   setCurrentStep: (step) => set({ currentStep: step }),
   setIsPlaying: (playing) => set({ isPlaying: playing }),
   setIsLoopRecording: (recording) => set({ isLoopRecording: recording }),
@@ -111,10 +136,10 @@ export const useSequencerStore = create<SequencerState & SequencerActions>((set,
   setLoopLayers: (layers) => set({ loopLayers: layers }),
   setLoopBarLength: (bars) => set({ loopBarLength: bars }),
 
-  randomizePattern: () => set(() => {
+  randomizePattern: () => set((state) => {
     const density = 0.3 + Math.random() * 0.4;
     const scaleNotes = [60, 62, 63, 65, 67, 68, 70, 72, 55, 57, 58, 48, 53];
-    const steps: Step[] = Array.from({ length: 16 }, () => ({
+    const steps: Step[] = Array.from({ length: state.steps.length }, (_, i) => ({
       active: Math.random() < density,
       note: scaleNotes[Math.floor(Math.random() * scaleNotes.length)],
       velocity: 0.4 + Math.random() * 0.6,
@@ -145,12 +170,14 @@ export const useSequencerStore = create<SequencerState & SequencerActions>((set,
     return { steps };
   }),
 
-  clearPattern: () => set({
-    steps: Array.from({ length: 16 }, () => ({
-      active: false,
-      note: 60,
-      velocity: 0.8,
-      probability: 1.0,
+  clearPattern: () => set((state) => ({
+    steps: createDefaultSteps(state.steps.length).map(s => ({ ...s, active: false })),
+  })),
+
+  shiftAllNotes: (delta) => set((state) => ({
+    steps: state.steps.map((step) => ({
+      ...step,
+      note: Math.max(24, Math.min(96, step.note + delta)),
     })),
-  }),
+  })),
 }));
