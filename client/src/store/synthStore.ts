@@ -252,12 +252,23 @@ function generateRandomModMatrix(intensity: number, current?: ModRouting[]): Mod
 
 function ensureReverbAndNewFields(patch: Partial<Patch>): Patch {
   return {
-    ...defaultPatch,
-    ...patch,
-    reverb: patch.reverb || defaultPatch.reverb,
-    lfo2: patch.lfo2 || defaultPatch.lfo2,
-    sampleHold: patch.sampleHold || defaultPatch.sampleHold,
-    pitchEnv: patch.pitchEnv || defaultPatch.pitchEnv,
+    osc1: { ...defaultPatch.osc1, ...patch.osc1 },
+    osc2: { ...defaultPatch.osc2, ...patch.osc2 },
+    mixer: { ...defaultPatch.mixer, ...patch.mixer },
+    filter: { ...defaultPatch.filter, ...patch.filter },
+    filterEnv: { ...defaultPatch.filterEnv, ...patch.filterEnv },
+    ampEnv: { ...defaultPatch.ampEnv, ...patch.ampEnv },
+    delay: { ...defaultPatch.delay, ...patch.delay },
+    distortion: { ...defaultPatch.distortion, ...patch.distortion },
+    bitcrusher: { ...defaultPatch.bitcrusher, ...patch.bitcrusher },
+    reverb: { ...defaultPatch.reverb, ...patch.reverb },
+    master: { ...defaultPatch.master, ...patch.master },
+    lfo1: { ...defaultPatch.lfo1, ...patch.lfo1 },
+    lfo2: { ...defaultPatch.lfo2, ...patch.lfo2 },
+    sampleHold: { ...defaultPatch.sampleHold, ...patch.sampleHold },
+    pitchEnv: { ...defaultPatch.pitchEnv, ...patch.pitchEnv },
+    modEnv: { ...defaultPatch.modEnv, ...patch.modEnv },
+    modMatrix: patch.modMatrix ?? defaultPatch.modMatrix,
   };
 }
 
