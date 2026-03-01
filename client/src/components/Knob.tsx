@@ -30,9 +30,11 @@ const KnobPopup: React.FC<{
   const handleSliderInteraction = useCallback((clientY: number) => {
     if (!sliderRef.current) return;
     const rect = sliderRef.current.getBoundingClientRect();
+    if (rect.height === 0) return;
     const ratio = 1 - (clientY - rect.top) / rect.height;
     const clamped = Math.max(0, Math.min(1, ratio));
-    onChange(min + clamped * (max - min));
+    const newValue = min + clamped * (max - min);
+    if (Number.isFinite(newValue)) onChange(newValue);
   }, [min, max, onChange]);
 
   const handlePointerDown = useCallback((e: React.PointerEvent) => {
@@ -155,8 +157,9 @@ export const Knob: React.FC<KnobProps> = ({ label, value, min, max, onChange, fo
     accumulatedDelta.current = deltaY;
     const sensitivity = range * 0.004;
     let newVal = startVal.current + deltaY * sensitivity;
+    if (!Number.isFinite(newVal)) return value;
     return Math.max(min, Math.min(max, newVal));
-  }, [min, max, range]);
+  }, [min, max, range, value]);
 
   const handlePointerDown = useCallback((e: React.PointerEvent) => {
     e.preventDefault();

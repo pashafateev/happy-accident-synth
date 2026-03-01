@@ -425,7 +425,7 @@ export class AudioEngine {
   }
 
   private applyModulatedValue(target: string, value: number) {
-    if (!this.ctx) return;
+    if (!this.ctx || !Number.isFinite(value)) return;
     const now = this.ctx.currentTime;
 
     switch (target) {
@@ -852,7 +852,7 @@ export class AudioEngine {
   }
   
   private smoothParam(param: AudioParam, value: number, timeConstant: number = 0.01) {
-    if (!this.ctx) return;
+    if (!this.ctx || !Number.isFinite(value)) return;
     param.setTargetAtTime(value, this.ctx.currentTime, timeConstant);
   }
 
@@ -899,12 +899,14 @@ export class AudioEngine {
     if (this.isPlaying) {
       if (this.osc1) {
         this.osc1.type = patch.osc1.type;
-        this.osc1.frequency.setTargetAtTime(patch.osc1.frequency * Math.pow(2, patch.osc1.octave), now, 0.05);
+        const f1 = patch.osc1.frequency * Math.pow(2, patch.osc1.octave);
+        if (Number.isFinite(f1)) this.osc1.frequency.setTargetAtTime(f1, now, 0.05);
         this.smoothParam(this.osc1.detune, patch.osc1.detune);
       }
       if (this.osc2) {
         this.osc2.type = patch.osc2.type;
-        this.osc2.frequency.setTargetAtTime(patch.osc2.frequency * Math.pow(2, patch.osc2.octave), now, 0.05);
+        const f2 = patch.osc2.frequency * Math.pow(2, patch.osc2.octave);
+        if (Number.isFinite(f2)) this.osc2.frequency.setTargetAtTime(f2, now, 0.05);
         this.smoothParam(this.osc2.detune, patch.osc2.detune);
       }
       if (this.osc1Gain) this.smoothParam(this.osc1Gain.gain, patch.mixer.osc1Level);
